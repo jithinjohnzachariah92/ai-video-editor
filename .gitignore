@@ -1,4 +1,5 @@
 # Media lives in ~/Movies/AI Video Editor, never in the repo
+_working/
 *.mov
 *.MOV
 *.mp4

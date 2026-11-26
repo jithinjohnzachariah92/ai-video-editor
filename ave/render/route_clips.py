@@ -19,7 +19,7 @@ def prepare_route_clips(job):
     route_shots = [shot for shot in job.storyboard.get("shots", []) if shot.get("route")]
     if not route_shots:
         return
-    maps_dir = job.cache_dir / "maps"
+    maps_dir = job.maps_dir
     maps_dir.mkdir(parents=True, exist_ok=True)
     journey = build_journey(job.storyboard, maps_dir, osm_area)
     journey_key = [(l.mode, l.points, l.spec) for l in journey.legs]

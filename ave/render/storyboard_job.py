@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ave.style_sheets import load_style
-from ave.workspace_paths import MEDIA_HOME, OUTPUT_SIZES, PROJECTS
+from ave.workspace_paths import MEDIA_HOME, OUTPUT_SIZES, PROJECTS, project_working_dir
 
 
 @dataclass
@@ -24,8 +24,16 @@ class RenderJob:
         return OUTPUT_SIZES[self.output_format]
 
     @property
+    def working_dir(self):
+        return project_working_dir(self.project_dir.name)
+
+    @property
     def cache_dir(self):
-        return self.project_dir / "cache"
+        return self.working_dir / "render"
+
+    @property
+    def maps_dir(self):
+        return self.working_dir / "maps"
 
     @property
     def segments_dir(self):

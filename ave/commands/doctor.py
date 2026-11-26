@@ -4,7 +4,8 @@ import shutil
 from ave.ffmpeg_capabilities import chosen_encoder, ffmpeg_has
 from ave.process_runner import log, run
 from ave.text.whisper_transcription import whisper_binary, whisper_model
-from ave.workspace_paths import FONTS, MEDIA_HOME, MODELS, REPO_ROOT
+from ave.workspace_paths import FONTS, MEDIA_HOME, MODELS, REPO_ROOT, WORKING
+from ave.workspace_storage import human_size, legacy_moves, working_usage
 
 HELP = "check tools, encoders, models and fonts"
 
@@ -40,3 +41,15 @@ def run_command(args):
     _line(families, f"fonts: {', '.join(families) or 'none'}")
     log(f"code: {REPO_ROOT}")
     log(f"media workspace: {MEDIA_HOME}{'' if MEDIA_HOME.exists() else '  (missing - run scripts/install_macos.sh)'}")
+    _storage_report()
+
+
+def _storage_report():
+    usage = working_usage(MEDIA_HOME)
+    total = sum(size for _, size in usage)
+    log(f"working files ({WORKING}, safe to delete): {human_size(total)}")
+    for name, size in usage:
+        log(f"   {human_size(size):>9}  {name}{'  (shared caches)' if name == '_shared' else ''}")
+    if legacy_moves(MEDIA_HOME):
+        log("-- old cache folders found outside _working/: run `bin/ave migrate-workspace`")
+

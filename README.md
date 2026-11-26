@@ -61,7 +61,8 @@ in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 | `~/Movies/AI Video Editor/raw footage` | clips to edit |
 | `.../reference` | style references and their analysis sheets |
 | `.../styles` | your own style sheets |
-| `.../projects` | one folder per video: storyboard, insights, render cache |
+| `.../projects` | one folder per video: storyboard and insights (the decisions) |
+| `.../_working` | regenerable files, one folder per project plus `_shared/`; safe to delete |
 | `.../export` | finished 4K videos and frame-check sheets |
 | `.../models`, `.../fonts`, `.../music` | Whisper/VAD models, fonts, your licensed music |
 | `~/.ai-video-editor/venv` | Python environment |
@@ -127,7 +128,9 @@ Only changed shots are re-rendered, so small edits are quick.
 - Finished videos: `~/Movies/AI Video Editor/export/<name>.mp4` (3840x2160 or 2160x3840)
 - Frame check: `export/<name>.check.jpg`
 - Storyboard you approved: `projects/<name>/storyboard.json`
-- The render cache in `projects/<name>/cache/` can be deleted any time to free space.
+- Working files live in `_working/<name>/` (plus shared caches in `_working/_shared/`). Delete a project's
+  folder, or all of `_working/`, to free space: it costs re-rendering time, never work. `bin/ave doctor`
+  shows the size of each. Upgrading from the old layout? Run `bin/ave migrate-workspace` once.
 
 ### Troubleshooting
 | Symptom | Fix |
@@ -150,6 +153,7 @@ Only changed shots are re-rendered, so small edits are quick.
 | `ave/` | the toolkit, one responsibility per module (map in `ave/__init__.py`) |
 | `ave/commands/` | one file per command: `doctor`, `scan_clips`, `analyze_style`, `render_video`, ... |
 | `ave/render/` | render pipeline stages (see `docs/architecture.md`) |
+| `ave/workspace_paths.py`, `ave/workspace_storage.py` | where every file lives; disk use and migration |
 | `styles/` | built-in style sheets |
 | `tests/` | unit tests: `python3 -m unittest discover -s tests -t .` |
 | `CLAUDE.md` + `docs/agent/` | the agent's instructions, one topic per file |

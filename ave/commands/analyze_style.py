@@ -14,7 +14,7 @@ from ave.media_probe import probe
 from ave.process_runner import log
 from ave.style_sheets import DEFAULT_STYLE, deep_merge
 from ave.video.thumbnails import save_thumbnail
-from ave.workspace_paths import REFERENCE, USER_STYLES
+from ave.workspace_paths import REFERENCE, REFERENCE_FRAMES, USER_STYLES
 
 HELP = "measure reference videos, write a draft style sheet"
 FRAMES_PER_REFERENCE = 24
@@ -34,7 +34,7 @@ def measure_reference(path):
     bounds = [0.0] + cuts + [info["duration"]]
     shot_lengths = [round(b - a, 2) for a, b in zip(bounds, bounds[1:]) if b - a > 0.05]
 
-    frame_dir = REFERENCE / ".frames" / path.stem
+    frame_dir = REFERENCE_FRAMES / path.stem
     frame_dir.mkdir(parents=True, exist_ok=True)
     frames = []
     for j in range(FRAMES_PER_REFERENCE):

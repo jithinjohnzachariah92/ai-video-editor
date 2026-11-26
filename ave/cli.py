@@ -1,11 +1,11 @@
 """Command-line entry point: `ave <command> ...` (see `ave --help`)."""
 import argparse
 
-from ave.commands import (analyze_style, check_video, detect_speech, doctor, new_project, render_video,
-                          scan_clips, transcribe_clip)
+from ave.commands import (analyze_style, check_video, detect_speech, doctor, migrate_workspace, new_project,
+                          render_video, scan_clips, transcribe_clip)
 
 COMMANDS = (doctor, scan_clips, analyze_style, transcribe_clip, detect_speech, new_project, render_video,
-            check_video)
+            check_video, migrate_workspace)
 
 
 def main(argv=None):

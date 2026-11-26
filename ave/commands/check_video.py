@@ -2,13 +2,14 @@
 import json
 import re
 import shutil
+import tempfile
 from pathlib import Path
 
 from ave.analysis.contact_sheets import contact_sheet
 from ave.media_probe import probe
 from ave.process_runner import log, run
 from ave.video.thumbnails import save_thumbnail
-from ave.workspace_paths import EXPORT, OUTPUT_SIZES
+from ave.workspace_paths import EXPORT, OUTPUT_SIZES, WORKING
 
 HELP = "resolution, codec, loudness, frame sheet"
 
@@ -35,8 +36,8 @@ def check_video(path, frame_count=8):
     info = probe(path)
     loudness, peak = _loudness_and_peak(path)
 
-    tmp = path.parent / f".{path.stem}_check"
-    tmp.mkdir(exist_ok=True)
+    WORKING.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=f"check_{path.stem}_", dir=WORKING))
     frames = []
     for j in range(frame_count):
         t = info["duration"] * (j + 0.5) / frame_count

@@ -60,6 +60,6 @@ use `route` shots that pick a leg by its destination, or show an overview:
 - Overview shots draw the whole trip (or `"legs": [first, last]`, 0-based) stop by stop; `kicker`,
   `title`, `subtitle` override the card text.
 - Map shots are silent: use `audio.mode` `music`/`mix`, or accept silence under them.
-- Map data is downloaded once per area into the workspace `maps/` folder; frames carry the required
+- Map data is downloaded once per area into `_working/_shared/map_data/`; frames carry the required
   "© OpenStreetMap contributors" credit. Code: `ave/maps/`, stage `ave/render/route_clips.py`.
 - Place coordinates: take them from `clips.json` GPS (`ave scan`), then check the pin on a test frame.

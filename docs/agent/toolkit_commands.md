@@ -8,6 +8,7 @@ bin/ave transcribe <clip> [--lang en]        # word timestamps (whisper.cpp)
 bin/ave speech <clip>                        # speech intervals (VAD)
 bin/ave new <name> --format vertical|landscape|square
 bin/ave render <name>                        # project name or path to storyboard.json
+bin/ave migrate-workspace [--dry-run]        # move caches from the old layout into _working/
 bin/ave check <name>.mp4                     # file in export/ or any path: resolution, bitrate, loudness, frame sheet
 ```
 

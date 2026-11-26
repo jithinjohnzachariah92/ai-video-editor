@@ -25,7 +25,8 @@ flowchart TB
         subgraph media["Media workspace ~/Movies/AI Video Editor"]
             raw[("raw footage")]
             ref[("reference")]
-            proj[("projects<br/>storyboards, cache")]
+            proj[("projects<br/>storyboards")]
+            working[("_working<br/>per-project caches")]
             export[("export<br/>4K MP4")]
         end
         history[("SQLite history<br/>edits + performance")]:::planned
@@ -42,7 +43,7 @@ flowchart TB
     agent -- "runs commands" --> toolkit
     toolkit --> ffmpeg & whisper & vad
     toolkit -- reads --> raw & ref
-    toolkit -- "writes" --> proj & export
+    toolkit -- "writes" --> proj & export & working
     agent -- "prompts, contact sheets,<br/>transcripts" --> anthropic
     agent --> meta
     export -- "publish approval" --> ytapi

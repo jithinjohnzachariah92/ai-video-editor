@@ -19,9 +19,22 @@ USER_STYLES = MEDIA_HOME / "styles"
 MODELS = MEDIA_HOME / "models"
 FONTS = MEDIA_HOME / "fonts"
 MUSIC = MEDIA_HOME / "music"
-MAP_DATA = MEDIA_HOME / "maps"               # cached OpenStreetMap downloads
-CLIP_LIBRARY = PROJECTS / "_library"          # scan output: clips.json, contact sheets
-TRANSCRIPTS = CLIP_LIBRARY / "_transcripts"   # cached Whisper word timings
+
+# Everything regenerable lives in _working/: delete it and you lose time, never work.
+#   _working/<project>/render/   4K shot segments, audio, concat list
+#   _working/<project>/maps/     route-map clips and routed legs
+#   _working/_shared/...         caches keyed by footage, reused across projects
+WORKING = MEDIA_HOME / "_working"
+SHARED_WORKING = WORKING / "_shared"
+CLIP_LIBRARY = SHARED_WORKING / "scans"              # scan output: clips.json, contact sheets, thumbs
+TRANSCRIPTS = SHARED_WORKING / "transcripts"         # cached Whisper word timings
+REFERENCE_FRAMES = SHARED_WORKING / "reference_frames"
+MAP_DATA = SHARED_WORKING / "map_data"               # cached OpenStreetMap downloads
+
+
+def project_working_dir(project_name):
+    """_working/<project>/ for one project (same name as its folder in projects/)."""
+    return WORKING / project_name
 
 # Every export is 4K in one of these frames.
 OUTPUT_SIZES = {"landscape": (3840, 2160), "vertical": (2160, 3840), "square": (2160, 2160)}

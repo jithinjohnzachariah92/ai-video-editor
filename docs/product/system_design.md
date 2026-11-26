@@ -77,7 +77,6 @@ so several projects built from the same clips don't repeat that work.
   _working/                             safe to delete: costs time, never work
     <project>/render/                   4K shot segments, audio, concat list
     <project>/maps/                     route-map frames and route data
-    <project>/checks/                   frame-check stills
     _shared/scans/<footage folder>/     clip index, contact sheets, thumbnails
     _shared/transcripts/                Whisper word timings per clip
     _shared/reference_frames/           frames from style references
