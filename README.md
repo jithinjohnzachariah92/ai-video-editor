@@ -68,6 +68,10 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
   **Allow / Deny** cards when it wants to do something that isn't pre-approved; **Stop**; quick replies such
   as *Approve storyboard*; live render progress shot by shot; the latest video, its frame check and the
   storyboard; storage actions.
+- **Ideas page:** choose footage folders and (optionally) describe your own vision; the agent looks at
+  the footage and suggests 3-6 videos (long videos and the reels that promote them), each with the
+  evidence behind it. Start one with a click (it becomes a project and the agent gets its brief), ask for
+  changes in the Ideas chat, or start your own plan instead.
 - **Long videos and shorts:** a long video's chapters (YouTube timestamps, also written to
   `export/<name>.chapters.txt`); for route videos, **Propose route shorts** asks the agent for ranked
   ~30 s reels and 45-60 s stories on different parts of the route, and each proposal has a button to ask

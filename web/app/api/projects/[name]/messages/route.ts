@@ -1,12 +1,12 @@
 import { AgentBusyError, agentRunner } from "@/server/agent/agentRunner";
-import { errorResponse, json, projectName, readJson, type ProjectParams } from "@/server/http";
+import { errorResponse, json, conversationName, readJson, type ProjectParams } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
 /** Send the agent a message: { text }. Returns immediately; progress arrives on the stream. */
 export const POST = async (request: Request, context: ProjectParams) => {
   try {
-    const name = await projectName(context);
+    const name = await conversationName(context);
     const text = String((await readJson<{ text: string }>(request)).text ?? "").trim();
     if (!text) return json({ error: "Write a message first." }, 400);
     const runner = agentRunner();

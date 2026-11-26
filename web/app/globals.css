@@ -137,3 +137,17 @@ tr.child td:first-child { padding-left: 28px; }
 .chapters li { margin: 2px 0; }
 .ask-agent { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 h3.small { margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ideas */
+.nav { display: flex; gap: 14px; margin: 0 16px; }
+.nav a { color: var(--text); opacity: 0.8; text-decoration: none; }
+.nav a:hover { opacity: 1; }
+.idea-request { display: flex; flex-direction: column; gap: 10px; }
+.folders { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.folders label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.ideas { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 16px; }
+.idea { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.idea:first-child { border-top: 0; padding-top: 0; }
+.idea p { margin: 0; }
+.idea-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.evidence { margin: 6px 0; padding-left: 18px; }

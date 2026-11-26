@@ -43,6 +43,7 @@ const HomePage = async () => {
         <div>
           <h1>Projects</h1>
           <p className="muted">Media workspace: <code>{paths().home}</code></p>
+          <p><Link href="/ideas" className="btn">What could my footage become? Get video ideas →</Link></p>
         </div>
         <dl className="stats">
           <div><dt>Projects</dt><dd>{projects.length}</dd></div>

@@ -1,6 +1,6 @@
 import { resolveApproval } from "@/server/agent/approvals";
 import { errorResponse, json, readJson } from "@/server/http";
-import { assertProjectName } from "@/server/workspace/projectNames";
+import { assertConversationName } from "@/server/workspace/projectNames";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ export const POST = async (request: Request, { params }: { params: Promise<{ nam
     const decision = body.behavior === "allow"
       ? { behavior: "allow" as const }
       : { behavior: "deny" as const, message: String(body.message || "The creator declined this step.") };
-    const ok = resolveApproval(assertProjectName(decodeURIComponent(name)), id, decision);
+    const ok = resolveApproval(assertConversationName(decodeURIComponent(name)), id, decision);
     return ok ? json({ ok: true }) : json({ error: "This request was already answered or has expired." }, 404);
   } catch (error) {
     return errorResponse(error);

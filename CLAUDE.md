@@ -9,6 +9,7 @@ The instructions are split by topic; each file below is loaded with this one.
 @docs/agent/folders_and_media_workspace.md
 @docs/agent/toolkit_commands.md
 @docs/agent/editing_workflow.md
+@docs/agent/ideas_from_footage.md
 @docs/agent/storyboard_format.md
 @docs/agent/shorts_from_long_videos.md
 @docs/agent/editing_rules_of_thumb.md

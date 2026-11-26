@@ -10,6 +10,7 @@ bin/ave new <name> --format vertical|landscape|square
 bin/ave render <name>                        # project name or path to storyboard.json
 bin/ave migrate-workspace [--dry-run]        # move caches from the old layout into _working/
 bin/ave check <name>.mp4                     # file in export/ or any path: resolution, bitrate, loudness, frame sheet
+bin/ave ideas --json '{"ideas": [...]}'      # save video ideas for the studio's Ideas page
 bin/ave propose-shorts <long video> [--count 5]   # rank route shorts -> projects/<long>/shorts_proposals.json
 bin/ave make-short <long video> <proposal id> [--name <name>]  # linked vertical short project
 ```

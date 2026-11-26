@@ -14,6 +14,7 @@ Package layout (one responsibility per module):
   audio/                decoding, loudness, speech detection, speech replacement
   text/                 ASS subtitle format, on-screen titles, captions, Whisper
   maps/                 OpenStreetMap data, walking routes, animated route-map shots, map-area fitting
+  ideas/                video ideas from raw footage, validated for the studio
   shorts/               route legs -> ranked short proposals -> linked vertical storyboards
   analysis/             contact sheets, reference-video measurements
   render/               storyboard -> timeline -> text -> video -> audio -> export; chapters, manifest

@@ -6,18 +6,35 @@
  * (re)connect the history is reloaded, so nothing is missed if the connection drops.
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { summarizeRun, type RunEvent } from "@/lib/runSummary";
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
+
+interface QuickReply {
+  label: string;
+  text: string;
+  /** Put the text in the message box to finish, instead of sending it. */
+  fill?: boolean;
+}
 
 interface Props {
   project: string;
   initialEvents: AgentUiEvent[];
   initialBusy: boolean;
+  /** Shown before the first message. */
+  emptyHint?: ReactNode;
+  quickReplies?: QuickReply[];
 }
 
-const QUICK_REPLIES = [
+const PROJECT_HINT = (
+  <>
+    Tell the agent what to make, e.g. <em>“Make a 30-second vertical reel of the Bond Street lights from raw footage/lights,
+    ambient street sound, title hook in the first 1.5 s. Show me the storyboard first.”</em>
+  </>
+);
+
+const QUICK_REPLIES: QuickReply[] = [
   { label: "Approve storyboard", text: "Approved. Go ahead and render." },
   { label: "Show the storyboard", text: "Show me the current storyboard as a table." },
   { label: "What's next?", text: "What are you waiting for from me, and what's the next step?" },
@@ -77,7 +94,7 @@ const Approval = ({ event, resolved, onDecide }: {
   </div>
 );
 
-export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) => {
+export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint = PROJECT_HINT, quickReplies = QUICK_REPLIES }: Props) => {
   const router = useRouter();
   const [events, setEvents] = useState<AgentUiEvent[]>(initialEvents);
   const [runEvents, setRunEvents] = useState<RunEvent[]>([]);
@@ -207,10 +224,7 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
 
       <div className="feed">
         {events.length === 0 && (
-          <div className="empty">
-            Tell the agent what to make, e.g. <em>“Make a 30-second vertical reel of the Bond Street lights from raw footage/lights,
-            ambient street sound, title hook in the first 1.5 s. Show me the storyboard first.”</em>
-          </div>
+          <div className="empty">{emptyHint}</div>
         )}
         {events.map((event, index) => {
           const key = `${event.kind}-${index}`;
@@ -239,8 +253,8 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
       {error && <div className="banner error-banner">{error}</div>}
 
       <div className="quick">
-        {QUICK_REPLIES.map((q) => (
-          <button key={q.label} type="button" className="chip" disabled={busy} onClick={() => void send(q.text)}>{q.label}</button>
+        {quickReplies.map((q) => (
+          <button key={q.label} type="button" className="chip" disabled={busy} onClick={() => (q.fill ? setDraft(q.text) : void send(q.text))}>{q.label}</button>
         ))}
       </div>
       <form className="composer" onSubmit={onSubmit}>

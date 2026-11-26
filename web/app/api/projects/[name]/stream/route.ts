@@ -2,7 +2,7 @@ import { now, type AgentUiEvent } from "@/server/agent/agentEvents";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { subscribe } from "@/server/agent/eventBus";
 import { followRuns } from "@/server/events/runTail";
-import { errorResponse, projectName, type ProjectParams } from "@/server/http";
+import { errorResponse, conversationName, type ProjectParams } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ const PING_MS = 15_000;
 export const GET = async (request: Request, context: ProjectParams) => {
   let name: string;
   try {
-    name = await projectName(context);
+    name = await conversationName(context);
   } catch (error) {
     return errorResponse(error);
   }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import "./globals.css";
@@ -13,6 +14,10 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
     <body>
       <header className="topbar">
         <span className="brand">Creator Studio</span>
+        <nav className="nav">
+          <Link href="/">Projects</Link>
+          <Link href="/ideas">Ideas</Link>
+        </nav>
         <span className="muted">AI Video Editor · local</span>
       </header>
       <main className="page">{children}</main>

@@ -16,3 +16,13 @@ export const assertProjectName = (name: string): string => {
   if (!isValidProjectName(name)) throw new InvalidProjectName(name);
   return name;
 };
+
+/**
+ * The Ideas space: an agent conversation that belongs to no project (suggesting videos from raw
+ * footage). Stored in projects/_ideas/, which project listings skip because of the leading underscore.
+ */
+export const IDEAS_SPACE = "_ideas";
+
+/** A project name, or the Ideas space: anything that can hold an agent conversation. */
+export const assertConversationName = (name: string): string =>
+  name === IDEAS_SPACE ? name : assertProjectName(name);
