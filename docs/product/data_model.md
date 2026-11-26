@@ -1,0 +1,50 @@
+# Creator studio: data model
+
+One SQLite file in the media workspace (`studio.db`). Media files stay where they are; rows store
+paths and hashes.
+
+```mermaid
+erDiagram
+    PROJECT ||--o{ STORYBOARD_VERSION : has
+    PROJECT ||--o{ AGENT_SESSION : has
+    PROJECT ||--o{ VIDEO : produces
+    VIDEO ||--o{ VIDEO : "parent of (shorts)"
+    VIDEO ||--o{ RENDER : "rendered as"
+    VIDEO ||--o{ TECHNIQUE_USE : uses
+    TECHNIQUE ||--o{ TECHNIQUE_USE : "applied in"
+    VIDEO ||--o{ PACKAGE : "packaged as"
+    VIDEO ||--o| PUBLICATION : "published as"
+    PUBLICATION ||--o{ METRIC_SNAPSHOT : measured
+    PUBLICATION ||--o{ RETENTION_POINT : "retention curve"
+    EXPERIMENT ||--o{ VIDEO : tested_in
+    INSIGHT }o--o{ VIDEO : "based on"
+    APPROVAL }o--|| PROJECT : "gate in"
+
+    PROJECT { int id string name string brief datetime created }
+    STORYBOARD_VERSION { int id int project_id int version json storyboard string status }
+    AGENT_SESSION { int id int project_id string sdk_session_id datetime started }
+    VIDEO { int id int project_id int parent_id string kind string format float duration }
+    RENDER { int id int video_id string path string settings_hash string encoder float lufs json manifest }
+    TECHNIQUE { int id string key string category string description }
+    TECHNIQUE_USE { int video_id int technique_id json params }
+    PACKAGE { int id int video_id string title text description json chapters json tags string thumbnail_path bool chosen }
+    PUBLICATION { int id int video_id string youtube_id string privacy datetime published }
+    METRIC_SNAPSHOT { int id int publication_id date day int views float watch_hours float avg_view_pct float ctr json traffic json search_terms }
+    RETENTION_POINT { int publication_id float position float audience_ratio }
+    EXPERIMENT { int id string hypothesis string technique_key string status text result }
+    INSIGHT { int id text statement int sample_size string date_range string confidence }
+    APPROVAL { int id int project_id string gate string decision text note datetime at }
+```
+
+## Technique tags (what the learning loop compares)
+Recorded automatically from the storyboard and render manifest, not typed by hand:
+
+| Category | Examples |
+|---|---|
+| Hook | hook text in first 1.5 s, preview montage, cold open, question hook |
+| Pacing | average shot length, cuts per minute, intro length |
+| Text | auto captions, caption style, chapter titles, labels |
+| Audio | original / ambient / music / mix, music loudness |
+| Format | long-form / short, length, vertical / landscape |
+| Packaging | thumbnail style (face, text size, location shot), title pattern |
+| Distribution | publish day/time, short linked to long video |

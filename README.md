@@ -154,6 +154,7 @@ Only changed shots are re-rendered, so small edits are quick.
 | `tests/` | unit tests: `python3 -m unittest discover -s tests -t .` |
 | `CLAUDE.md` + `docs/agent/` | the agent's instructions, one topic per file |
 | `docs/architecture.md`, `docs/roadmap.md` | design and what's next |
+| `docs/product/` | plan for the creator studio web app (vision, design, data model, learning loop, phases, risks) |
 
 ## Licences
 Code: MIT. Downloaded at setup, not stored in this repo: Poppins font (SIL Open Font License),

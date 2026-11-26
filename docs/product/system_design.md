@@ -1,0 +1,101 @@
+# Creator studio: system design
+
+## Components
+
+```mermaid
+flowchart TB
+    subgraph browser["Browser (localhost)"]
+        ui["Next.js UI<br/>projects, chat, timeline,<br/>approvals, player, analytics"]
+    end
+
+    subgraph server["Local Node server (web/)"]
+        api["API routes + SSE event stream"]
+        runner["Agent runner<br/>Claude Agent SDK (TypeScript)"]
+        tools["Typed tools (in-process MCP)<br/>scan, style, render, check,<br/>package, publish, analytics"]
+        gates["Approval gates<br/>canUseTool + pending-approval queue"]
+        db[("SQLite<br/>projects, renders, techniques,<br/>metrics, insights")]
+        jobs["Background jobs<br/>analytics sync, renders"]
+    end
+
+    subgraph local["Mac"]
+        ave["ave toolkit (Python)<br/>emits JSON-lines events"]
+        media[("Media workspace<br/>~/Movies/AI Video Editor")]
+        claudecode["Claude Code login<br/>(creator's plan)"]
+    end
+
+    subgraph cloud["Cloud"]
+        anthropic["Anthropic API"]
+        ytdata["YouTube Data API<br/>upload, metadata"]
+        ytanalytics["YouTube Analytics API<br/>metrics"]
+        web["Web research<br/>engagement techniques"]
+    end
+
+    ui <-- "HTTP + SSE" --> api
+    api --> runner
+    runner --> tools
+    runner -- "asks before risky steps" --> gates
+    gates -- "Approve / Request changes" --> ui
+    tools --> ave
+    ave --> media
+    ave -- "events" --> api
+    tools --> db
+    jobs --> db
+    runner --> anthropic
+    claudecode -. "auth" .-> runner
+    tools --> ytdata
+    jobs --> ytanalytics
+    runner --> web
+```
+
+## Key decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Web stack | Next.js (App Router) + TypeScript, local only | Matches the creator's stack; one process serves UI and API |
+| Agent runtime | `@anthropic-ai/claude-agent-sdk` `query()` with `cwd` = repo | Same agent loop as Claude Code; `CLAUDE.md` and `docs/agent/` keep working |
+| Tools | `createSdkMcpServer()` + `tool()` with Zod schemas wrapping `bin/ave` | Typed inputs/outputs instead of free-form shell; each call becomes a structured UI event |
+| Approvals | `canUseTool` + an approval queue the UI resolves | Style, storyboard, render, packaging and publish wait for a click |
+| Live view | Agent messages (`includePartialMessages`) + `ave` JSON-lines events -> SSE | The creator watches thinking, tool calls and render progress in real time |
+| Sessions | `resume` with stored session IDs per project | Pick up a project days later with full context |
+| Storage | SQLite (Drizzle ORM), one file in the media workspace | Zero setup, easy backup, enough for one creator |
+| Media | Files stay in the media workspace; DB stores paths + hashes | No duplication of 4K files |
+| Toolkit events | `ave` writes `events.jsonl` per run (stage, shot, progress, outputs, timings, settings hash) | Also the render manifest the learning loop needs |
+
+## Main flows
+
+```mermaid
+sequenceDiagram
+    actor C as Creator
+    participant UI as Web UI
+    participant AG as Agent (SDK)
+    participant T as Tools (ave)
+    participant YT as YouTube APIs
+
+    C->>UI: New project + brief
+    UI->>AG: start session
+    AG->>T: scan footage
+    T-->>UI: contact sheets (live)
+    AG->>UI: storyboard (approval)
+    C-->>UI: Approve
+    AG->>T: render 4K
+    T-->>UI: progress per shot, then player
+    AG->>UI: shorts proposals (approval)
+    AG->>UI: thumbnails, title, description, chapters (approval)
+    C-->>UI: Approve publish (private or scheduled)
+    AG->>YT: upload + metadata
+    loop daily
+        UI->>YT: analytics sync
+    end
+    AG->>UI: learnings + next experiments
+```
+
+## Code layout (planned)
+```
+web/
+  app/                 pages: projects, project/[id], analytics, insights
+  server/agent/        runner, system prompt additions, approval queue
+  server/tools/        one file per tool: scan.ts, render.ts, package.ts, publish.ts, analytics.ts
+  server/db/           schema.ts, migrations
+  server/events/       ave event reader, SSE broadcaster
+  server/youtube/      oauth.ts, upload.ts, analytics.ts
+```
