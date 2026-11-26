@@ -5,6 +5,7 @@ Results go to projects/_library/<folder>/ (clips.json, thumbs/, sheet_XX.jpg) an
 import json
 from pathlib import Path
 
+from ave import run_events
 from ave.analysis.contact_sheets import contact_sheet
 from ave.audio.audio_io import decode_audio
 from ave.audio.speech_detection import speech_intervals
@@ -56,6 +57,8 @@ def run_command(args):
             info["speech_share"] = round(sum(b - a for a, b in intervals) / max(info["duration"], 0.01), 2)
         results.append(info)
         log(f"[{i + 1}/{len(clips)}] {_describe(info)}")
+        run_events.emit("clip_scanned", index=i, total=len(clips), clip=info["name"],
+                        duration=round(info["duration"], 2), speech_share=info.get("speech_share"))
     index_path.write_text(json.dumps(results, indent=1))
 
     sheets = []
@@ -69,6 +72,7 @@ def run_command(args):
             items.append((out / "thumbs" / f"{Path(info['path']).stem}.jpg", label))
         sheet = out / f"sheet_{start // CLIPS_PER_SHEET + 1:02d}.jpg"
         sheets.append(str(contact_sheet(items, sheet, title=f"{folder.name} {start + 1}-{start + len(batch)}")))
+        run_events.emit("output", kind="contact_sheet", path=sheets[-1])
     total = sum(i["duration"] for i in results)
     log(json.dumps({"clips": len(results), "total_min": round(total / 60, 1), "index": str(index_path),
                     "sheets": sheets}, indent=1))

@@ -6,6 +6,8 @@ Cache key = everything that changes the picture: the shot, the routed journey, s
 """
 import time
 
+from ave import run_events
+
 from ave.ffmpeg_capabilities import video_encoder_args
 from ave.maps.journey import build_journey
 from ave.maps.map_features import build_layers
@@ -38,8 +40,11 @@ def prepare_route_clips(job):
             layers = build_layers(osm_area(journey.area))
         name = "overview" if shot["route"].get("overview") else f"to {shot['route'].get('to')}"
         started = time.time()
+        run_events.emit("map_clip_started", number=number, total=len(route_shots), name=name, frames=frames)
         render_route_clip(journey, layers, shot["route"], frames, job.fps, job.size, encoder_args, FONTS, out)
         log(f"map {number}/{len(route_shots)} {name}: {frames} frames in {time.time() - started:.0f}s")
+        run_events.emit("map_clip_finished", number=number, total=len(route_shots), name=name,
+                        seconds=round(time.time() - started, 2))
     _remove_stale_clips(maps_dir, {shot["clip"] for shot in route_shots})
 
 

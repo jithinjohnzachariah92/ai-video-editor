@@ -1,5 +1,8 @@
 """Command-line entry point: `ave <command> ...` (see `ave --help`)."""
 import argparse
+import sys
+
+from ave import run_events
 
 from ave.commands import (analyze_style, check_video, detect_speech, doctor, migrate_workspace, new_project,
                           render_video, scan_clips, transcribe_clip)
@@ -14,4 +17,8 @@ def main(argv=None):
     for command in COMMANDS:
         command.add_parser(subparsers)
     args = parser.parse_args(argv)
-    args.run(args)
+    if args.command == "render":          # render opens its own run in the project's folder
+        args.run(args)
+        return
+    with run_events.run(args.command, argv=list(argv) if argv is not None else sys.argv[1:]):
+        args.run(args)

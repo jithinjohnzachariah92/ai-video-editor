@@ -4,6 +4,9 @@ Re-running a render after a small storyboard change only re-renders the shots th
 A segment is written to a temp name and renamed when complete, so an interrupted render
 never leaves a broken file in the cache. Shots with "stabilize" get a cached shake analysis first.
 """
+import time
+
+from ave import run_events
 from ave.ffmpeg_capabilities import ffmpeg_has, video_encoder_args
 from ave.process_runner import log, remove_file, run, short_hash
 from ave.style_sheets import deep_merge
@@ -67,14 +70,20 @@ def render_video_segments(job, shots, text_events):
         out = job.segments_dir / f"{shot.index:03d}_{cache_key}.mp4"
         paths.append(out)
         label = f"[{shot.index + 1}/{len(shots)}] {shot.info['name']}"
+        shot_event = {"index": shot.index, "total": len(shots), "clip": shot.info["name"],
+                      "length": round(shot.length, 3)}
         if out.exists():
             log(f"{label} cached")
+            run_events.emit("shot_finished", **shot_event, cached=True, seconds=0)
             continue
         log(f"{label} in={shot.source_in} {shot.length:.2f}s")
+        run_events.emit("shot_started", **shot_event, source_in=shot.source_in)
+        shot_started = time.time()
         tmp = out.with_suffix(".tmp.mp4")
         run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot) + ["-vf", graph, "-frames:v", str(shot.frames), "-an", "-map_metadata", "-1"]
             + encoder_args + ["-r", str(job.fps), tmp.name], cwd=job.segments_dir)
         tmp.rename(out)
+        run_events.emit("shot_finished", **shot_event, cached=False, seconds=round(time.time() - shot_started, 2))
     for old in job.segments_dir.glob("stab_*.trf"):
         if old.name not in transforms_used:
             remove_file(old)
@@ -91,12 +100,14 @@ def _shake_analysis(job, shot):
         return None
     if not ffmpeg_has("filters", "vidstabdetect"):
         log(f"[{shot.index + 1}] stabilize skipped: this ffmpeg has no vidstab (install ffmpeg-full)")
+        run_events.emit("warning", index=shot.index, message="stabilize skipped: ffmpeg has no vidstab")
         return None
     framed = framed_filtergraph(job, shot)
     name = f"stab_{short_hash([shot.info['path'], shot.source_in, shot.frames, framed])}.trf"
     if (job.segments_dir / name).exists():
         return name
     log(f"[{shot.index + 1}] analysing camera shake in {shot.info['name']}")
+    run_events.emit("stabilize_analysis", index=shot.index, clip=shot.info["name"])
     tmp = f"tmp_{name}"
     run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot)
         + ["-vf", f"{framed},{detect_filter(tmp)}", "-frames:v", str(shot.frames), "-an", "-f", "null", "-"],

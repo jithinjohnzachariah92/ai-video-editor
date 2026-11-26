@@ -5,6 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from ave import run_events
 from ave.analysis.contact_sheets import contact_sheet
 from ave.media_probe import probe
 from ave.process_runner import log, run
@@ -55,6 +56,8 @@ def check_video(path, frame_count=8):
                "size_mb": round(size / 1e6, 1), "mbps": round(size * 8 / max(info["duration"], 0.01) / 1e6, 1),
                "loudness_lufs": loudness, "true_peak_dbfs": peak, "frame_sheet": str(sheet)}
     log(json.dumps(summary, indent=1))
+    run_events.emit("check", **summary)
+    run_events.emit("output", kind="frame_sheet", path=str(sheet))
     return summary
 
 
