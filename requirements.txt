@@ -1,0 +1,5 @@
+# Python packages for the ave toolkit (installed into ~/.ai-video-editor/venv by scripts/install_macos.sh).
+# Pinned to versions with Apple Silicon wheels for Python 3.12. onnxruntime 1.32 needs macOS 14+.
+numpy==2.5.5
+pillow==13.0.0
+onnxruntime==1.32.0

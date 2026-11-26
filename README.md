@@ -6,13 +6,15 @@ reference videos, proposes a storyboard, and renders a **4K** video once you app
 ## Quick start
 
 ### 1. Install (once, about 10 minutes)
-In **Terminal**:
+Needs macOS 14 or later (Apple Silicon or Intel). In **Terminal**:
 ```
 git clone https://github.com/jithinjohnzachariah92/ai-video-editor.git ~/Documents/ai-video-editor
 bash ~/Documents/ai-video-editor/scripts/install_macos.sh
 ```
 It installs Homebrew (asks for your Mac password once), ffmpeg, whisper.cpp, yt-dlp, the Python
 packages and a Whisper model, and creates the media workspace in `~/Movies/AI Video Editor`.
+Every download (fonts, speech models, Whisper model) is pinned to a fixed version and checked
+against a SHA-256 checksum; Python packages are pinned in `requirements.txt`.
 If macOS asks whether Terminal may access Movies or Downloads, click **Allow**.
 
 ### 2. Check the install
@@ -82,12 +84,12 @@ Include as many as you can; the agent asks about anything missing.
 ### Example prompts
 
 **Promo reel**
-> Make a 30-second vertical reel of the Bond Street lights from ~/Downloads/videos1/lights. Use the
+> Make a 30-second vertical reel of the Bond Street lights from ~/Videos/christmas-lights. Use the
 > default_reel style, ambient street sound with all speech removed, and a title hook in the first 1.5 s.
 > Scan first, then show me the storyboard before rendering.
 
 **Long-form ASMR / walking route**
-> Build a 10-minute landscape walking video from ~/Downloads/videos1/lights in GPS order. No music: real
+> Build a 10-minute landscape walking video from ~/Videos/christmas-lights in GPS order. No music: real
 > street sound only, with any talking replaced by ambience. Add a chapter title at each new location.
 
 **Vlog with captions**
@@ -120,6 +122,7 @@ Only changed shots are re-rendered, so small edits are quick.
 | Colours look washed out | `zscale` missing in `doctor`: `brew install ffmpeg-full` |
 | `whisper.cpp or a Whisper model is missing` | re-run `scripts/install_macos.sh` |
 | Agent can't see your footage | start it with `--add-dir` for the folder, or move clips into `raw footage/` |
+| `ERROR: checksum mismatch` during install | the file changed upstream or the download was corrupted; re-run the script, and open an issue if it repeats |
 | Terminal "Operation not permitted" on Movies/Downloads | System Settings -> Privacy & Security -> Files and Folders -> allow Terminal |
 
 ## Code map

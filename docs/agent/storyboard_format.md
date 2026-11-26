@@ -8,7 +8,7 @@
  "format": "vertical",                  // vertical | landscape | square (all 4K)
  "fps": 30,
  "style": "default_reel",               // styles/<name>.json
- "source_dir": "/Users/jz/Downloads/videos1/lights",
+ "source_dir": "~/Videos/trip",
  "captions": "none",                    // "auto" = whisper captions from clip speech
  "captions_lang": "en",
  "audio": {"mode": "original",          // original | ambient (speech replaced by ambience) | music | mix | none

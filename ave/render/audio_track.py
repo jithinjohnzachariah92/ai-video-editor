@@ -2,7 +2,7 @@
 
 audio.mode:
   original  each shot's own sound
-  ambient   each shot's own sound with speech replaced by ambience (ASMR, no family talk)
+  ambient   each shot's own sound with speech replaced by ambience (ASMR, no conversation)
   music     only the music file
   mix       shot sound + music underneath (music_db)
   none      silence

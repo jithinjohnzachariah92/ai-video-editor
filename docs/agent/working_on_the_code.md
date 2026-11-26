@@ -1,6 +1,6 @@
 # Working on the code
 
-- Apply Jithin's engineering-judgment principles to every code change: justify trade-offs, fix root
+- Apply senior engineering judgment to every code change: justify trade-offs, fix root
   causes (no hacks), design for the consumer, right-size, and raise observability, security,
   performance and testability proactively.
 - One responsibility per module; file names say what the file does. Package map: `ave/__init__.py`.

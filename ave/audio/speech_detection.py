@@ -1,6 +1,6 @@
 """Find where people are talking, with the Silero voice-activity model (ONNX, runs locally).
 
-Used to remove family talk from ASMR/ambient videos and to report how much of a clip is speech.
+Used to remove unwanted conversation from ASMR/ambient videos and to report how much of a clip is speech.
 """
 from ave.workspace_paths import MODELS
 

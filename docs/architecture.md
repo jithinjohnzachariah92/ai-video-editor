@@ -8,7 +8,7 @@ Diagrams are [Mermaid](https://mermaid.js.org) and render on GitHub; in VS Code 
 
 ```mermaid
 flowchart TB
-    you(["Jithin"])
+    you(["You"])
 
     subgraph mac["Mac (local)"]
         direction TB
@@ -60,7 +60,7 @@ decide: prompts, contact-sheet and frame-check images, transcripts, file names a
 
 ```mermaid
 sequenceDiagram
-    actor J as Jithin
+    actor J as You
     participant A as Claude Code agent
     participant T as ave toolkit
     participant M as Media workspace
