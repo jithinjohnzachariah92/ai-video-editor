@@ -1,0 +1,34 @@
+/**
+ * The environment and options every agent run gets.
+ *
+ * - API-key variables are removed so Claude Code uses the creator's claude.ai login (they outrank it).
+ * - AVE_HOME points the toolkit at the media workspace.
+ * - Reads, searches and the ave toolkit are pre-approved; anything else (file edits, other commands,
+ *   web access) asks in the UI.
+ */
+import { mediaHome } from "@/server/workspace/paths";
+
+const REMOVED = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"] as const;
+
+export const agentEnv = (base: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> => {
+  const env: Record<string, string | undefined> = { ...base, AVE_HOME: mediaHome() };
+  for (const key of REMOVED) delete env[key];
+  return env;
+};
+
+export const PRE_APPROVED_TOOLS = [
+  "Read",
+  "Glob",
+  "Grep",
+  "Bash(bin/ave *)",
+  "Bash(./bin/ave *)",
+] as const;
+
+/** Extra system-prompt context: the agent is driven from the studio, not a terminal. */
+export const studioContext = (project: string): string => [
+  `You are running inside the Creator Studio web app for the project "${project}".`,
+  `The project's storyboard is projects/${project}/storyboard.json in the media workspace (${mediaHome()}).`,
+  "The creator reads your messages in a browser and approves tool use there; keep updates short and say",
+  "clearly when you are waiting for approval (style sheet, storyboard) before rendering.",
+  `Render with: bin/ave render ${project}`,
+].join("\n");

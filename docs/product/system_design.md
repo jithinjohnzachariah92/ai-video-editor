@@ -53,10 +53,11 @@ flowchart TB
 |---|---|---|
 | Web stack | Next.js (App Router) + TypeScript, local only | Matches the creator's stack; one process serves UI and API |
 | Agent runtime | `@anthropic-ai/claude-agent-sdk` `query()` with `cwd` = repo | Same agent loop as Claude Code; `CLAUDE.md` and `docs/agent/` keep working |
-| Tools | `createSdkMcpServer()` + `tool()` with Zod schemas wrapping `bin/ave` | Typed inputs/outputs instead of free-form shell; each call becomes a structured UI event |
-| Approvals | `canUseTool` + an approval queue the UI resolves | Style, storyboard, render, packaging and publish wait for a click |
+| Tools | Phase 1: the agent's own Bash tool with `bin/ave *` pre-approved; typed `ave` tools (`createSdkMcpServer()` + `tool()`) deferred | The toolkit's run events already give structured progress, so typed tools would add little now; they return when tools need typed outputs (packaging, publishing) |
+| Approvals | `canUseTool` + an approval queue the UI resolves (Allow / Deny cards); style and storyboard approval by reply ("Approve storyboard" quick reply) | Any tool that isn't pre-approved waits for a click; content gates follow the agent instructions |
 | Live view | Agent messages (`includePartialMessages`) + `ave` JSON-lines events -> SSE | The creator watches thinking, tool calls and render progress in real time |
-| Sessions | `resume` with stored session IDs per project | Pick up a project days later with full context |
+| Sessions | `resume` with stored session IDs per project; "New conversation" starts fresh | Pick up a project days later with full context |
+| Credential check | The SDK's init message reports `apiKeySource`; anything but the claude.ai login stops the turn | The studio can't silently bill API credits |
 | Storage | SQLite (Drizzle ORM), one file in the media workspace | Zero setup, easy backup, enough for one creator |
 | Media | Files stay in the media workspace; DB stores paths + hashes | No duplication of 4K files |
 | Toolkit events | `ave` writes `events.jsonl` per run (stage, shot, progress, outputs, timings, settings hash) | Also the render manifest the learning loop needs |

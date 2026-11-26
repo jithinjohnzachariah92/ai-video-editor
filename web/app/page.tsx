@@ -1,4 +1,9 @@
+import Link from "next/link";
+
+import { NewProjectForm } from "@/components/NewProjectForm";
+import { StorageActions } from "@/components/StorageActions";
 import { getDb } from "@/server/db/client";
+import { projectStatuses } from "@/server/storage/projectStorage";
 import { folderSize, formatBytes, listProjects, type ProjectOverview } from "@/server/workspace/projects";
 import { paths } from "@/server/workspace/paths";
 
@@ -19,19 +24,18 @@ const RunBadge = ({ project }: { project: ProjectOverview }) => {
 const formatDuration = (seconds: number | null) =>
   seconds === null ? "–" : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
-const databaseStatus = () => {
+const databaseStatus = (): { label: string; statuses: Map<string, "active" | "archived"> } => {
   try {
-    getDb();
-    return "ready";
+    return { label: "ready", statuses: projectStatuses(getDb()) };
   } catch (error) {
-    return `error: ${(error as Error).message}`;
+    return { label: `error: ${(error as Error).message}`, statuses: new Map() };
   }
 };
 
 const HomePage = async () => {
   const [projects, sharedBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking)]);
   const workingTotal = projects.reduce((sum, p) => sum + p.workingBytes, 0) + sharedBytes;
-  const db = databaseStatus();
+  const { label: db, statuses } = databaseStatus();
 
   return (
     <>
@@ -46,21 +50,26 @@ const HomePage = async () => {
           <div><dt>Database</dt><dd className={db === "ready" ? "" : "error"}>{db}</dd></div>
         </dl>
       </section>
+      <NewProjectForm />
 
       {projects.length === 0 ? (
-        <p className="empty">No projects yet. Start the agent and create one: <code>bin/ave new my_video</code></p>
+        <p className="empty">No projects yet. Create one above, then tell the agent what to make.</p>
       ) : (
         <table className="projects">
           <thead>
             <tr>
               <th>Project</th><th>Format</th><th>Shots</th><th>Last render</th><th>Length</th>
-              <th>Output</th><th>Last run</th><th className="num">Working files</th>
+              <th>Output</th><th>Last run</th><th className="num">Working files</th><th />
             </tr>
           </thead>
           <tbody>
             {projects.map((p) => (
               <tr key={p.name}>
-                <td><strong>{p.title}</strong>{p.title !== p.name && <div className="muted small">{p.name}</div>}</td>
+                <td>
+                  <Link href={`/projects/${encodeURIComponent(p.name)}`}><strong>{p.title}</strong></Link>
+                  {statuses.get(p.name) === "archived" && <span className="badge muted">archived</span>}
+                  {p.title !== p.name && <div className="muted small">{p.name}</div>}
+                </td>
                 <td>{p.format ?? "–"}</td>
                 <td>{p.shotCount}</td>
                 <td>{p.lastRender ? new Date(p.lastRender.renderedAt).toLocaleString("en-GB") : "–"}</td>
@@ -71,11 +80,13 @@ const HomePage = async () => {
                 </td>
                 <td><RunBadge project={p} /></td>
                 <td className="num">{formatBytes(p.workingBytes)}</td>
+                <td><StorageActions project={p.name} workingBytes={p.workingBytes} archived={statuses.get(p.name) === "archived"} /></td>
               </tr>
             ))}
             <tr className="shared">
               <td colSpan={7} className="muted">Shared caches (scans, transcripts, map data)</td>
               <td className="num">{formatBytes(sharedBytes)}</td>
+              <td />
             </tr>
           </tbody>
         </table>

@@ -1,0 +1,23 @@
+/** Small helpers shared by the API route handlers. */
+import { InvalidProjectName, assertProjectName } from "@/server/workspace/projectNames";
+
+export const json = (body: unknown, status = 200): Response => Response.json(body, { status });
+
+export const errorResponse = (error: unknown): Response => {
+  if (error instanceof InvalidProjectName) return json({ error: error.message }, 400);
+  console.error("[studio]", error);
+  return json({ error: (error as Error).message ?? "Something went wrong" }, 500);
+};
+
+export type ProjectParams = { params: Promise<{ name: string }> };
+
+export const projectName = async ({ params }: ProjectParams): Promise<string> =>
+  assertProjectName(decodeURIComponent((await params).name));
+
+export const readJson = async <T>(request: Request): Promise<Partial<T>> => {
+  try {
+    return (await request.json()) as Partial<T>;
+  } catch {
+    return {};
+  }
+};

@@ -40,9 +40,9 @@ npm install -g @anthropic-ai/claude-code
 ```
 1. **Claude sign-in:** if you aren't signed in with your Claude account (Pro or Max), a browser window
    opens to sign in. A Console/API-key sign-in is never used; the launcher asks before switching.
-2. **Creator studio:** installed on first run, started, and opened at http://localhost:3210.
-3. **The agent** starts in the terminal with access to the media workspace. Type `/exit` to quit;
-   the creator studio stops with it.
+2. **Creator studio:** installed (or updated) when needed, started, and opened at http://localhost:3210.
+3. **Talk to the agent in the browser:** open or create a project and message it there. Press Ctrl+C
+   in the terminal to stop the studio. `bin/start-agent --terminal` also starts the agent in the terminal.
 
 Needs Node.js 22+ (`brew install node`). Options: `AVE_STUDIO_PORT`, `AVE_NO_BROWSER=1`.
 
@@ -60,7 +60,18 @@ in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 
 ## Creator studio (web app, in progress)
 A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start-agent` starts it for you.
-Phase 0 shows your projects, their last render, live run status and working-file sizes.
+
+- **Projects page:** every project with its last render, live run status and working-file size;
+  create a project; clear or archive a project's working files.
+- **Project page:** chat with the agent and watch each step it takes (commands, file edits, results);
+  **Allow / Deny** cards when it wants to do something that isn't pre-approved; **Stop**; quick replies such
+  as *Approve storyboard*; live render progress shot by shot; the latest video, its frame check and the
+  storyboard; storage actions.
+- The agent is the same one as in the terminal (it reads `CLAUDE.md`), runs on your Claude subscription,
+  and refuses to continue if a run would bill API credits. Reads, searches and `bin/ave` commands run
+  without asking; everything else asks first.
+- `STUDIO_SIMULATED_AGENT=1 npm run dev` runs a scripted stand-in agent, for working on the UI without
+  signing in or using plan usage.
 Developing it: `cd web && npm run dev`, checks `npm run typecheck` and `npm test`. Logs:
 `~/Movies/AI Video Editor/_working/_shared/logs/`. The plan is in `docs/product/`.
 
