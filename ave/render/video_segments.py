@@ -11,9 +11,10 @@ from ave.ffmpeg_capabilities import ffmpeg_has, video_encoder_args
 from ave.process_runner import log, remove_file, run, short_hash
 from ave.style_sheets import deep_merge
 from ave.text.ass_subtitle_format import ass_header, write_ass_window
-from ave.video.frame_fitting import frame_filtergraph
+from ave.video.frame_fitting import frame_filtergraph, region_filtergraph
+from ave.video.keyframe_motion import camera_move
 from ave.video.stabilization import detect_filter, stabilize_settings, transform_filter
-from ave.workspace_paths import FONTS
+from ave.workspace_paths import FONTS, OUTPUT_SIZES
 
 
 def shot_fades(shot, shot_count, storyboard, dip_seconds):
@@ -26,9 +27,22 @@ def shot_fades(shot, shot_count, storyboard, dip_seconds):
     return float(shot.spec.get("fade_in", default_in)), float(shot.spec.get("fade_out", default_out))
 
 
+def shot_camera_move(job, shot):
+    """The shot's keyframed camera move, or None. Invalid keyframes stop the render with the reason."""
+    out_w, out_h = OUTPUT_SIZES[job.output_format]
+    try:
+        return camera_move(shot.info, out_w, out_h, shot.spec, shot.length)
+    except ValueError as error:
+        raise SystemExit(f"shot {shot.index + 1} ({shot.info['name']}): {error}") from None
+
+
 def framed_filtergraph(job, shot):
-    """Source -> framed, graded 4K picture (the part stabilisation analyses)."""
+    """Source -> framed, graded picture (the part stabilisation analyses).
+    Static shots come out at 4K; keyframed shots as the cropped source region (moved later)."""
     grade = deep_merge(job.style.get("grade", {}), shot.spec.get("grade"))
+    move = shot_camera_move(job, shot)
+    if move:
+        return region_filtergraph(shot.info, move.region, grade)
     return frame_filtergraph(shot.info, job.output_format, shot.spec, grade)
 
 
@@ -39,6 +53,9 @@ def segment_filtergraph(job, shot, shot_count, dip_seconds, transforms_name=None
     if abs(shot.speed - 1) > 1e-3:
         graph += f",setpts=PTS/{shot.speed}"
     graph += f",fps={job.fps}"
+    move = shot_camera_move(job, shot)
+    if move:  # after fps: the move's clock is output frame index / fps
+        graph += "," + move.filtergraph(job.fps, *OUTPUT_SIZES[job.output_format])
     fade_in, fade_out = shot_fades(shot, shot_count, job.storyboard, dip_seconds)
     if fade_in > 0:
         graph += f",fade=t=in:st=0:d={fade_in:.2f}"
