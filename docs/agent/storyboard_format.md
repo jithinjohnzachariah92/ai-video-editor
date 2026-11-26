@@ -30,3 +30,36 @@
 - Text styles: `title`, `subtitle`, `label` (boxed), `caption`. `y` is percent from the top.
 - Shot `text` times are relative to the shot; `overlays` times are relative to the whole video.
 - Code: `ave/render/storyboard_job.py` (loading), `ave/render/timeline.py` (shot timing).
+
+## Animated route maps
+
+For trip / walking-route videos, a shot can be an animated map instead of a clip. Define the trip
+once at the top level (`places`, `legs`, optionally `map_area` as `[south, west, north, east]`), then
+use `route` shots that pick a leg by its destination, or show an overview:
+
+```json
+"places": {
+  "borough":       {"name": "Borough Market", "at": [51.5055, -0.0908]},
+  "london_bridge": {"name": "London Bridge",  "at": [51.5076, -0.0879]}
+},
+"legs": [
+  {"from": "borough", "to": "london_bridge", "mode": "walk", "theme": "day", "note": "Best at sunset"}
+],
+"shots": [
+  {"route": {"overview": true, "theme": "night", "title": "13 stops, one day"}, "dur": 8},
+  {"route": {"to": "london_bridge"}, "dur": 5}
+]
+```
+
+- Legs must chain (each `from` is the previous `to`). Because the trip is defined once, a cut-down
+  storyboard (preview, 30 s short with only the overview) still shows the whole journey and "STOP n OF N".
+- `mode`: `walk` (shortest walking route on OpenStreetMap streets), `boat` (along the river centre
+  line), `transit` (dashed arc; give a `label` such as `"Tube · Jubilee line · 12 min"`).
+- `theme`: `day` (light map, red route) or `night` (dark map, gold route). `via`: extra `[lat, lon]` waypoints.
+- The card shows "STOP n OF N", the destination, walk time and distance (4.5 km/h), and the optional `note`.
+- Overview shots draw the whole trip (or `"legs": [first, last]`, 0-based) stop by stop; `kicker`,
+  `title`, `subtitle` override the card text.
+- Map shots are silent: use `audio.mode` `music`/`mix`, or accept silence under them.
+- Map data is downloaded once per area into the workspace `maps/` folder; frames carry the required
+  "© OpenStreetMap contributors" credit. Code: `ave/maps/`, stage `ave/render/route_clips.py`.
+- Place coordinates: take them from `clips.json` GPS (`ave scan`), then check the pin on a test frame.

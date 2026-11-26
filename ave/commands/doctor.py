@@ -25,6 +25,7 @@ def run_command(args):
         _line(True, f"video encoder: {chosen_encoder()}  (4K exports)")
         _line(ffmpeg_has("filters", "zscale"), "zscale (HDR->SDR tone-mapping)")
         _line(ffmpeg_has("filters", "subtitles"), "libass subtitles (captions/titles)")
+        _line(ffmpeg_has("filters", "vidstabdetect"), "vidstab (\"stabilize\" shots)")
     _line(whisper_binary(), f"whisper.cpp: {whisper_binary() or 'missing'}")
     _line(whisper_model(), f"whisper model: {whisper_model() or 'missing (models/ggml-*.bin)'}")
     _line((MODELS / "silero_vad.onnx").exists(), "Silero VAD speech model")

@@ -19,6 +19,7 @@ USER_STYLES = MEDIA_HOME / "styles"
 MODELS = MEDIA_HOME / "models"
 FONTS = MEDIA_HOME / "fonts"
 MUSIC = MEDIA_HOME / "music"
+MAP_DATA = MEDIA_HOME / "maps"               # cached OpenStreetMap downloads
 CLIP_LIBRARY = PROJECTS / "_library"          # scan output: clips.json, contact sheets
 TRANSCRIPTS = CLIP_LIBRARY / "_transcripts"   # cached Whisper word timings
 

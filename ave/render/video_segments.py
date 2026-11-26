@@ -2,13 +2,14 @@
 
 Re-running a render after a small storyboard change only re-renders the shots that changed.
 A segment is written to a temp name and renamed when complete, so an interrupted render
-never leaves a broken file in the cache.
+never leaves a broken file in the cache. Shots with "stabilize" get a cached shake analysis first.
 """
-from ave.ffmpeg_capabilities import video_encoder_args
-from ave.process_runner import log, run, short_hash
+from ave.ffmpeg_capabilities import ffmpeg_has, video_encoder_args
+from ave.process_runner import log, remove_file, run, short_hash
 from ave.style_sheets import deep_merge
 from ave.text.ass_subtitle_format import ass_header, write_ass_window
 from ave.video.frame_fitting import frame_filtergraph
+from ave.video.stabilization import detect_filter, stabilize_settings, transform_filter
 from ave.workspace_paths import FONTS
 
 
@@ -22,9 +23,16 @@ def shot_fades(shot, shot_count, storyboard, dip_seconds):
     return float(shot.spec.get("fade_in", default_in)), float(shot.spec.get("fade_out", default_out))
 
 
-def segment_filtergraph(job, shot, shot_count, dip_seconds):
+def framed_filtergraph(job, shot):
+    """Source -> framed, graded 4K picture (the part stabilisation analyses)."""
     grade = deep_merge(job.style.get("grade", {}), shot.spec.get("grade"))
-    graph = frame_filtergraph(shot.info, job.output_format, shot.spec, grade)
+    return frame_filtergraph(shot.info, job.output_format, shot.spec, grade)
+
+
+def segment_filtergraph(job, shot, shot_count, dip_seconds, transforms_name=None):
+    graph = framed_filtergraph(job, shot)
+    if transforms_name:
+        graph += "," + transform_filter(transforms_name, stabilize_settings(shot.spec.get("stabilize")))
     if abs(shot.speed - 1) > 1e-3:
         graph += f",setpts=PTS/{shot.speed}"
     graph += f",fps={job.fps}"
@@ -43,9 +51,12 @@ def render_video_segments(job, shots, text_events):
     header = ass_header(job.style, job.output_format)
     fonts_dir = str(FONTS).replace("'", "")
     encoder_args = video_encoder_args(job.codec)
-    paths = []
+    paths, transforms_used = [], set()
     for shot in shots:
-        graph = segment_filtergraph(job, shot, len(shots), dip)
+        transforms_name = _shake_analysis(job, shot)
+        if transforms_name:
+            transforms_used.add(transforms_name)
+        graph = segment_filtergraph(job, shot, len(shots), dip, transforms_name)
         ass_name = f"s{shot.index:03d}.ass"
         ass_path = job.segments_dir / ass_name
         has_text = write_ass_window(ass_path, header, text_events, shot.start, shot.start + shot.length)
@@ -61,8 +72,34 @@ def render_video_segments(job, shots, text_events):
             continue
         log(f"{label} in={shot.source_in} {shot.length:.2f}s")
         tmp = out.with_suffix(".tmp.mp4")
-        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{shot.source_in:.3f}", "-t", f"{shot.source_duration + 0.5:.3f}",
-             "-i", shot.info["path"], "-vf", graph, "-frames:v", str(shot.frames), "-an", "-map_metadata", "-1"]
+        run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot) + ["-vf", graph, "-frames:v", str(shot.frames), "-an", "-map_metadata", "-1"]
             + encoder_args + ["-r", str(job.fps), tmp.name], cwd=job.segments_dir)
         tmp.rename(out)
+    for old in job.segments_dir.glob("stab_*.trf"):
+        if old.name not in transforms_used:
+            remove_file(old)
     return paths
+
+
+def _source_input_args(shot):
+    return ["-ss", f"{shot.source_in:.3f}", "-t", f"{shot.source_duration + 0.5:.3f}", "-i", shot.info["path"]]
+
+
+def _shake_analysis(job, shot):
+    """Name of the cached vidstab transforms file for a "stabilize" shot (None when not stabilised)."""
+    if not stabilize_settings(shot.spec.get("stabilize")):
+        return None
+    if not ffmpeg_has("filters", "vidstabdetect"):
+        log(f"[{shot.index + 1}] stabilize skipped: this ffmpeg has no vidstab (install ffmpeg-full)")
+        return None
+    framed = framed_filtergraph(job, shot)
+    name = f"stab_{short_hash([shot.info['path'], shot.source_in, shot.frames, framed])}.trf"
+    if (job.segments_dir / name).exists():
+        return name
+    log(f"[{shot.index + 1}] analysing camera shake in {shot.info['name']}")
+    tmp = f"tmp_{name}"
+    run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot)
+        + ["-vf", f"{framed},{detect_filter(tmp)}", "-frames:v", str(shot.frames), "-an", "-f", "null", "-"],
+        cwd=job.segments_dir)
+    (job.segments_dir / tmp).rename(job.segments_dir / name)
+    return name

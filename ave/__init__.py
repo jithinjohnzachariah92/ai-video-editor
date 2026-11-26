@@ -12,6 +12,7 @@ Package layout (one responsibility per module):
   video/                HDR tone-mapping, colour grade, framing to 4K, thumbnails
   audio/                decoding, loudness, speech detection, speech replacement
   text/                 ASS subtitle format, on-screen titles, captions, Whisper
+  maps/                 OpenStreetMap data, walking routes, animated route-map shots
   analysis/             contact sheets, reference-video measurements
   render/               storyboard -> timeline -> text -> video -> audio -> export
   commands/             one file per CLI command
