@@ -68,8 +68,13 @@ textarea { width: 100%; resize: vertical; }
 .dot-off { background: var(--run); }
 
 /* --- home --- */
-.new-project { display: flex; gap: 8px; align-items: center; margin: 0 0 16px; }
-.new-project input { width: 240px; }
+.new-project { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; max-width: 760px; }
+.new-project-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.new-project input { width: 260px; }
+.new-project textarea { width: 100%; resize: vertical; font: inherit; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
+.field-hint { font-size: 12px; opacity: 0.55; }
 .storage-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
 /* --- project page --- */

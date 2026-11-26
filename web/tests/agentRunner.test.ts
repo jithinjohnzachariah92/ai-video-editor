@@ -70,6 +70,7 @@ describe("agent runner", () => {
     expect(first.env?.ANTHROPIC_API_KEY).toBeUndefined();
     expect(first.env?.AVE_HOME).toBe(process.env.AVE_HOME);
     expect(first.allowedTools).toContain("Bash(bin/ave *)");
+    expect(first.allowedTools).not.toContain("Read"); // bare names would bypass canUseTool
     expect(first.resume).toBeUndefined();
     expect(second.resume).toBe("sess-9");
   });
@@ -84,6 +85,20 @@ describe("agent runner", () => {
     const error = seen.find((e) => e.kind === "error");
     expect(error && "message" in error && error.message).toContain(NOT_ON_SUBSCRIPTION);
     expect(latestSessionId(db, project)).toBeUndefined();
+  });
+
+  it("allows read-only tools without an approval card", async () => {
+    const seen: AgentUiEvent[] = [];
+    subscribe(project, (e) => seen.push(e));
+    let decision: unknown;
+    const r = runner(async function* (opts) {
+      yield init();
+      decision = await opts.canUseTool!("Read", { file_path: "CLAUDE.md" }, { signal: new AbortController().signal } as never);
+      yield result();
+    });
+    await r.sendMessage(project, "look");
+    expect(decision).toMatchObject({ behavior: "allow" });
+    expect(seen.some((e) => e.kind === "approval_request")).toBe(false);
   });
 
   it("asks the creator before a tool that isn't pre-approved, and honours the decision", async () => {

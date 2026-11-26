@@ -72,7 +72,7 @@ else
       || fail "npm install failed; see $LOG_DIR/studio-install.log"
   fi
   say "Starting the creator studio..."
-  (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npm run dev -- --port "$PORT") > "$LOG_DIR/studio-server.log" 2>&1 &
+  (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npx --no-install next dev --port "$PORT") > "$LOG_DIR/studio-server.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 60); do
     curl -fsS -o /dev/null --max-time 2 "$URL" 2>/dev/null && break

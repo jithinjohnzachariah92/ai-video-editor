@@ -16,13 +16,11 @@ export const agentEnv = (base: NodeJS.ProcessEnv = process.env): Record<string, 
   return env;
 };
 
-export const PRE_APPROVED_TOOLS = [
-  "Read",
-  "Glob",
-  "Grep",
-  "Bash(bin/ave *)",
-  "Bash(./bin/ave *)",
-] as const;
+/** Read-only tools: allowed inside canUseTool (as bare allowedTools entries they would bypass it entirely). */
+export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(["Read", "Glob", "Grep"]);
+
+/** Toolkit commands: Claude Code matches these rules itself (including compound-command safety). */
+export const PRE_APPROVED_COMMANDS = ["Bash(bin/ave *)", "Bash(./bin/ave *)"] as const;
 
 /** Extra system-prompt context: the agent is driven from the studio, not a terminal. */
 export const studioContext = (project: string): string => [
