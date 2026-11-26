@@ -5,6 +5,6 @@ if command -v brew >/dev/null 2>&1; then
   d="$(brew --prefix)/opt/ffmpeg-full/bin"
   [[ -d "$d" ]] && export PATH="$d:$PATH"
 fi
-PY="$HERE/.venv/bin/python"
+PY="${AVE_VENV:-$HOME/.ai-video-editor/venv}/bin/python"
 [[ -x "$PY" ]] || PY=python3
 exec "$PY" "$HERE/ave.py" "$@"

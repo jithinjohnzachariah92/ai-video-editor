@@ -1,8 +1,4 @@
-# Media - never commit footage or renders
-raw footage/*
-reference/*
-export/*
-music/*
+# Media lives in ~/Movies/AI Video Editor, never in the repo
 *.mov
 *.MOV
 *.mp4
@@ -11,15 +7,6 @@ music/*
 *.wav
 *.mp3
 
-# Projects: keep storyboards, drop caches and scan output
-projects/*/cache/
-projects/_library/
-projects/_analytics/
-projects/test_*/
-
-# Downloaded at setup
-models/*
-fonts/*
 tools/.venv/
 
 # Secrets - OAuth tokens belong in the macOS Keychain
@@ -36,4 +23,3 @@ __pycache__/
 .vscode/
 .idea/
 
-!**/.gitkeep

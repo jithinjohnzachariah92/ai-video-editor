@@ -17,9 +17,13 @@ Commands
 import argparse, glob, hashlib, json, math, os, platform, re, shutil, subprocess, sys
 from pathlib import Path
 
-HOME = Path(os.environ.get("AVE_HOME", Path(__file__).resolve().parent.parent))
+# Code (this repo) and media workspace are separate: footage, renders, models and caches
+# stay out of the repo, by default in ~/Movies/AI Video Editor (override with AVE_HOME).
+CODE = Path(__file__).resolve().parent.parent
+HOME = Path(os.environ.get("AVE_HOME", Path.home() / "Movies" / "AI Video Editor")).expanduser()
 RAW, REF, EXPORT = HOME / "raw footage", HOME / "reference", HOME / "export"
 PROJ, STYLES, MODELS, FONTS = HOME / "projects", HOME / "styles", HOME / "models", HOME / "fonts"
+BUILTIN_STYLES = CODE / "styles"
 LIB = PROJ / "_library"
 VIDEO_EXT = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts", ".webm"}
 SIZES = {"landscape": (3840, 2160), "vertical": (2160, 3840), "square": (2160, 2160)}
@@ -523,7 +527,8 @@ def load_style(name):
         return DEFAULT_STYLE
     p = Path(name)
     if not p.exists():
-        p = STYLES / (name if name.endswith(".json") else f"{name}.json")
+        fn = name if name.endswith(".json") else f"{name}.json"
+        p = STYLES / fn if (STYLES / fn).exists() else BUILTIN_STYLES / fn
     if not p.exists():
         log(f"style '{name}' not found, using default")
         return DEFAULT_STYLE
@@ -584,7 +589,8 @@ def cmd_doctor(a):
             log(f"{ok(False)}python: {mod} missing")
     log(f"{ok(shutil.which('yt-dlp'))}yt-dlp (your own uploads only)")
     log(f"{ok(list(FONTS.glob('*.ttf')))}fonts: {', '.join(sorted({p.stem.split('-')[0] for p in FONTS.glob('*.ttf')}))}")
-    log(f"folders: {HOME}")
+    log(f"code: {CODE}")
+    log(f"media workspace: {HOME}{'' if HOME.exists() else '  (missing - run tools/setup.sh)'}")
 
 
 def cmd_scan(a):
@@ -763,7 +769,10 @@ def cmd_new(a):
 
 def cmd_render(a):
     import numpy as np
-    sbp = Path(a.storyboard).expanduser().resolve()
+    sbp = Path(a.storyboard).expanduser()
+    if not sbp.exists():                       # allow a bare project name
+        sbp = PROJ / a.storyboard / "storyboard.json" if (PROJ / a.storyboard).is_dir() else PROJ / a.storyboard
+    sbp = sbp.resolve()
     sb = json.loads(sbp.read_text())
     proj = sbp.parent
     name = sb.get("name") or proj.name
@@ -907,6 +916,8 @@ def cmd_render(a):
 
 def cmd_check(a):
     p = Path(a.video).expanduser()
+    if not p.exists() and (EXPORT / a.video).exists():
+        p = EXPORT / a.video
     info = probe(p)
     r = run(["ffmpeg", "-hide_banner", "-i", p, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
             capture=True, check=False).stderr.decode(errors="ignore")

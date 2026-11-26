@@ -4,36 +4,41 @@ A video-editing agent that runs on your Mac: you drop footage in, Claude scans i
 reference videos, proposes a storyboard, and renders a **4K** video once you approve.
 
 ## One-time setup (about 10 minutes)
-1. Open **Terminal** and run:
+1. Clone the repo next to your other projects and run setup in **Terminal**:
    ```
-   git clone https://github.com/jithinjohnzachariah92/ai-video-editor.git ~/Movies/"AI Video Editor"
-   bash ~/Movies/"AI Video Editor"/tools/setup.sh
+   git clone https://github.com/jithinjohnzachariah92/ai-video-editor.git ~/Documents/ai-video-editor
+   bash ~/Documents/ai-video-editor/tools/setup.sh
    ```
    It installs Homebrew (asks for your Mac password), ffmpeg, whisper.cpp, yt-dlp, Python packages
-   and a Whisper speech model. If macOS asks whether Terminal may access Movies/Downloads, click Allow.
+   and a Whisper model, and creates the media workspace in `~/Movies/AI Video Editor`.
+   If macOS asks whether Terminal may access Movies or Downloads, click Allow.
 2. Install Claude Code if you don't have it: `npm install -g @anthropic-ai/claude-code`
 3. Start the agent:
    ```
-   cd ~/Movies/"AI Video Editor" && claude
+   cd ~/Documents/ai-video-editor && claude --add-dir ~/Movies/"AI Video Editor"
    ```
    It reads `CLAUDE.md` and knows the workflow.
+
+## Where things live
+| Place | What |
+|---|---|
+| this repo (`~/Documents/ai-video-editor`) | code: `tools/`, built-in `styles/`, `CLAUDE.md` |
+| `~/Movies/AI Video Editor/raw footage` | clips to edit |
+| `.../reference` | style references and their analysis sheets |
+| `.../styles` | your own style sheets |
+| `.../projects` | one folder per video: storyboard, insights, render cache |
+| `.../export` | finished 4K videos and frame-check sheets |
+| `.../models`, `.../fonts`, `.../music` | Whisper/VAD models, fonts, your licensed music |
+| `~/.ai-video-editor/venv` | Python environment |
+
+Media stays out of Documents on purpose: if iCloud "Desktop & Documents" sync is on, 4K renders
+there would upload gigabytes to iCloud. Set `AVE_HOME` to use a different media folder.
 
 ## Using it
 - Put clips in `raw footage/` (or tell it another folder).
 - Put 3-5 videos whose look you like in `reference/` (your own, or ones you have rights to).
 - Say what you want: *"Make a 30 s reel of the Bond Street lights in my reference style."*
 - Approve the style sheet and storyboard. Finished videos land in `export/` at 3840x2160 or 2160x3840.
-
-## Folders
-| Folder | What goes there |
-|---|---|
-| `raw footage/` | clips to edit |
-| `reference/` | style references and their analysis sheets |
-| `styles/` | style sheets (JSON) |
-| `projects/` | one folder per video: storyboard, insights, render cache |
-| `export/` | finished 4K videos and frame-check sheets |
-| `tools/` | the `ave` toolkit and setup script |
-| `models/`, `fonts/` | Whisper/VAD models, fonts |
 
 The render cache in `projects/<name>/cache/` can be deleted any time to free space.
 

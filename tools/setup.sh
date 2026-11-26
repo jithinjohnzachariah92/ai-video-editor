@@ -2,8 +2,12 @@
 # AI Video Editor - one-time setup for macOS (Apple Silicon or Intel).
 # Run in Terminal:  bash ~/Movies/"AI Video Editor"/tools/setup.sh
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-echo "== AI Video Editor setup: $HERE"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"          # code (this repo)
+DATA="${AVE_HOME:-$HOME/Movies/AI Video Editor}"                 # footage, renders, models
+VENV="${AVE_VENV:-$HOME/.ai-video-editor/venv}"                  # Python env (outside iCloud folders)
+echo "== AI Video Editor setup"
+echo "   code:            $HERE"
+echo "   media workspace: $DATA"
 [[ "$(uname)" == "Darwin" ]] || { echo "Run this in Terminal on your Mac."; exit 1; }
 
 # 1. Homebrew
@@ -21,24 +25,25 @@ brew install whisper-cpp yt-dlp python@3.12
 
 # 3. Python environment for the toolkit
 PY="$(brew --prefix python@3.12)/bin/python3.12"
-"$PY" -m venv "$HERE/tools/.venv"
-"$HERE/tools/.venv/bin/pip" install -q --upgrade pip numpy pillow onnxruntime
+mkdir -p "$(dirname "$VENV")"
+"$PY" -m venv "$VENV"
+"$VENV/bin/pip" install -q --upgrade pip numpy pillow onnxruntime
 
 # 4. Folders, fonts (Poppins, SIL Open Font License) and the Silero VAD speech model (MIT)
-mkdir -p "$HERE"/{"raw footage",reference,export,projects,models,fonts,music}
+mkdir -p "$DATA"/{"raw footage",reference,export,projects,models,fonts,music,styles}
 GF="https://github.com/google/fonts/raw/main/ofl/poppins"
 for w in Regular Medium SemiBold Bold ExtraBold Black Light; do
-  [[ -f "$HERE/fonts/Poppins-$w.ttf" ]] || curl -sL --fail -o "$HERE/fonts/Poppins-$w.ttf" "$GF/Poppins-$w.ttf"
+  [[ -f "$DATA/fonts/Poppins-$w.ttf" ]] || curl -sL --fail -o "$DATA/fonts/Poppins-$w.ttf" "$GF/Poppins-$w.ttf"
 done
-[[ -f "$HERE/fonts/OFL.txt" ]] || curl -sL --fail -o "$HERE/fonts/OFL.txt" "$GF/OFL.txt"
-[[ -f "$HERE/models/silero_vad.onnx" ]] || curl -sL --fail -o "$HERE/models/silero_vad.onnx" \
+[[ -f "$DATA/fonts/OFL.txt" ]] || curl -sL --fail -o "$DATA/fonts/OFL.txt" "$GF/OFL.txt"
+[[ -f "$DATA/models/silero_vad.onnx" ]] || curl -sL --fail -o "$DATA/models/silero_vad.onnx" \
   "https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx"
 
 # 5. Whisper model (speech-to-text for captions). Override: AVE_WHISPER=medium bash setup.sh
 MODEL="${AVE_WHISPER:-small}"
-if ! ls "$HERE/models"/ggml-*.bin >/dev/null 2>&1; then
+if ! ls "$DATA/models"/ggml-*.bin >/dev/null 2>&1; then
   echo "== Downloading Whisper model: $MODEL"
-  curl -L --fail -o "$HERE/models/ggml-$MODEL.bin" \
+  curl -L --fail -o "$DATA/models/ggml-$MODEL.bin" \
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$MODEL.bin"
 fi
 
@@ -46,4 +51,4 @@ chmod +x "$HERE/tools/ave"
 echo "== Check"
 "$HERE/tools/ave" doctor
 echo
-echo "Done. Next: cd ~/Movies/\"AI Video Editor\" && claude"
+echo "Done. Next:  cd \"$HERE\" && claude --add-dir \"$DATA\""
