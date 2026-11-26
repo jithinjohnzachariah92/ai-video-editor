@@ -61,6 +61,19 @@ flowchart TB
 | Media | Files stay in the media workspace; DB stores paths + hashes | No duplication of 4K files |
 | Toolkit events | `ave` writes `events.jsonl` per run (stage, shot, progress, outputs, timings, settings hash) | Also the render manifest the learning loop needs |
 
+## Launch and sign-in
+
+One command, `bin/start-agent`, in both phases:
+
+| | Phase 0 (now) | Phase 1 onward |
+|---|---|---|
+| 1 | Checks `claude auth status`; runs `claude auth login` unless signed in with a Claude account | Starts the web app and opens the browser |
+| 2 | Starts the web app, opens the browser | The app checks `claude auth status`; if needed shows **Sign in with Claude**, which runs `claude auth login` (Claude's own login page) and waits for it |
+| 3 | Starts the agent in the terminal; the app shows its runs live | The agent runs inside the app (Agent SDK) on the same login; the terminal agent becomes optional |
+
+Sign-in is always Claude Code's own login on the creator's machine, never a login form in the app, and
+API-key variables are removed for agent runs.
+
 ## Media workspace layout
 Everything regenerable lives in `_working/`, one folder per project with the same name as in
 `projects/`. Caches keyed by footage rather than by project (scans, transcripts, map data) are shared,

@@ -34,13 +34,17 @@ The ones that matter most:
 npm install -g @anthropic-ai/claude-code
 ```
 
-### 4. Start the agent
+### 4. Start everything with one command
 ```
 ~/Documents/ai-video-editor/bin/start-agent
 ```
-On first launch, sign in with your **Claude account** (Pro or Max) in the browser window.
-The launcher starts Claude Code in the repo with access to the media workspace; the agent reads
-`CLAUDE.md` and knows the workflow.
+1. **Claude sign-in:** if you aren't signed in with your Claude account (Pro or Max), a browser window
+   opens to sign in. A Console/API-key sign-in is never used; the launcher asks before switching.
+2. **Creator studio:** installed on first run, started, and opened at http://localhost:3210.
+3. **The agent** starts in the terminal with access to the media workspace. Type `/exit` to quit;
+   the creator studio stops with it.
+
+Needs Node.js 22+ (`brew install node`). Options: `AVE_STUDIO_PORT`, `AVE_NO_BROWSER=1`.
 
 ### Runs on your Claude subscription, not API credits
 Claude Code uses an `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` environment variable ahead of a
@@ -55,14 +59,10 @@ Check it inside Claude Code with `/status`: the login method should be your Clau
 in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 
 ## Creator studio (web app, in progress)
-A local web app for the agent lives in `web/` (Next.js + TypeScript). Phase 0 shows your projects, their
-last render, live run status and working-file sizes. Needs Node 22+.
-```
-cd ~/Documents/ai-video-editor/web
-npm install          # once (builds the SQLite driver for your Mac)
-npm run dev          # then open http://localhost:3210
-```
-Checks: `npm run typecheck`, `npm test`. The plan is in `docs/product/`.
+A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start-agent` starts it for you.
+Phase 0 shows your projects, their last render, live run status and working-file sizes.
+Developing it: `cd web && npm run dev`, checks `npm run typecheck` and `npm test`. Logs:
+`~/Movies/AI Video Editor/_working/_shared/logs/`. The plan is in `docs/product/`.
 
 ## Where things live
 | Place | What |
@@ -157,7 +157,7 @@ Only changed shots are re-rendered, so small edits are quick.
 | Path | What it is |
 |---|---|
 | `bin/ave` | toolkit command launcher (`bin/ave --help`) |
-| `bin/start-agent` | starts the agent on your Claude subscription |
+| `bin/start-agent` | one command: Claude sign-in, creator studio, agent |
 | `.claude/settings.json` | project setting: claude.ai login only |
 | `scripts/install_macos.sh` | one-time macOS install |
 | `ave/` | the toolkit, one responsibility per module (map in `ave/__init__.py`) |
