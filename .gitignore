@@ -1,0 +1,39 @@
+# Media - never commit footage or renders
+raw footage/*
+reference/*
+export/*
+music/*
+*.mov
+*.MOV
+*.mp4
+*.m4v
+*.m4a
+*.wav
+*.mp3
+
+# Projects: keep storyboards, drop caches and scan output
+projects/*/cache/
+projects/_library/
+projects/_analytics/
+projects/test_*/
+
+# Downloaded at setup
+models/*
+fonts/*
+tools/.venv/
+
+# Secrets - OAuth tokens belong in the macOS Keychain
+.env
+*.env
+client_secret*.json
+token*.json
+credentials*.json
+
+# OS / editors
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+
+!**/.gitkeep

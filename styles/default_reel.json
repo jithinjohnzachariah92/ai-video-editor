@@ -1,0 +1,16 @@
+{
+ "name": "default_reel",
+ "format": "vertical",
+ "grade": {"saturation": 1.12, "contrast": 1.04, "warmth": 0.0},
+ "pacing": {"avg_shot_sec": 1.8},
+ "title": {"font": "Poppins", "bold": true, "size": 11.0, "color": "#FFFFFF", "outline": 0.4,
+           "outline_color": "#000000", "shadow": 0.25, "y": 18, "uppercase": true, "fade_ms": 200},
+ "subtitle": {"font": "Poppins", "bold": false, "size": 6.5, "color": "#FFFFFF", "outline": 0.3, "y": 27},
+ "label": {"font": "Poppins", "bold": true, "size": 6.0, "color": "#FFFFFF", "box": true,
+           "box_color": "#000000A0", "box_pad": 1.0, "y": 82},
+ "caption": {"font": "Poppins", "bold": true, "size": 9.5, "color": "#FFFFFF", "highlight": "#FFD54A",
+             "outline": 0.45, "outline_color": "#000000", "y": 66, "uppercase": true,
+             "words_per_chunk": 3, "mode": "highlight"},
+ "audio": {"target_lufs": -14.0, "music_db": -18.0},
+ "transitions": {"type": "cut", "dip_sec": 0.12}
+}

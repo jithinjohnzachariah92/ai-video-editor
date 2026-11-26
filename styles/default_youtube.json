@@ -1,0 +1,16 @@
+{
+ "name": "default_youtube",
+ "format": "landscape",
+ "grade": {"saturation": 1.1, "contrast": 1.04, "warmth": 0.0},
+ "pacing": {"avg_shot_sec": 4.0},
+ "title": {"font": "Poppins", "bold": true, "size": 8.5, "color": "#FFFFFF", "outline": 0.35,
+           "outline_color": "#000000", "shadow": 0.25, "y": 42, "uppercase": true, "fade_ms": 300},
+ "subtitle": {"font": "Poppins", "bold": false, "size": 4.8, "color": "#FFFFFF", "outline": 0.25, "y": 56},
+ "label": {"font": "Poppins", "bold": true, "size": 4.2, "color": "#FFFFFF", "box": true,
+           "box_color": "#000000A0", "box_pad": 0.9, "y": 88},
+ "caption": {"font": "Poppins", "bold": true, "size": 5.5, "color": "#FFFFFF", "highlight": "#FFD54A",
+             "outline": 0.35, "outline_color": "#000000", "y": 85, "uppercase": false,
+             "words_per_chunk": 6, "mode": "chunk"},
+ "audio": {"target_lufs": -14.0, "music_db": -20.0},
+ "transitions": {"type": "cut", "dip_sec": 0.15}
+}
