@@ -13,4 +13,5 @@ Code lives in this repo. Media lives in the **media workspace** `~/Movies/AI Vid
 | `export/` | finished 4K videos + `*.check.jpg` frame sheets |
 | `models/`, `fonts/`, `music/` | downloaded by the install script / supplied by the user |
 
-Start the agent with access to both: `claude --add-dir ~/Movies/"AI Video Editor"` from the repo folder.
+Start the agent with `bin/start-agent`: it opens Claude Code in the repo with the media workspace added, on the
+user's Claude subscription (API-key environment variables are removed for the session).

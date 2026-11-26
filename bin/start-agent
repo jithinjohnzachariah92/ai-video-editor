@@ -1,0 +1,21 @@
+#!/bin/bash
+# Start the AI Video Editor agent on your Claude subscription (Pro / Max), never on API credits.
+#
+# Claude Code prefers ANTHROPIC_AUTH_TOKEN and ANTHROPIC_API_KEY over a claude.ai login, so they are
+# removed for this session only; your shell and other projects keep them. The repo's
+# .claude/settings.json also sets forceLoginMethod=claudeai, so an API credential can't stand in.
+set -euo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MEDIA="${AVE_HOME:-$HOME/Movies/AI Video Editor}"
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "Claude Code is not installed: npm install -g @anthropic-ai/claude-code"; exit 1
+fi
+for var in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; do
+  if [[ -n "${!var:-}" ]]; then
+    echo "Ignoring $var for this session so your Claude subscription is used."
+  fi
+done
+
+cd "$REPO"
+exec env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN claude --add-dir "$MEDIA" "$@"

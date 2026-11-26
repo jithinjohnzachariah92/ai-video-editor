@@ -96,4 +96,4 @@ chmod +x "$HERE/bin/ave"
 echo "== Check"
 "$HERE/bin/ave" doctor
 echo
-echo "Done. Next:  cd \"$HERE\" && claude --add-dir \"$DATA\""
+echo "Done. Next:  \"$HERE/bin/start-agent\""

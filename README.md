@@ -36,9 +36,23 @@ npm install -g @anthropic-ai/claude-code
 
 ### 4. Start the agent
 ```
-cd ~/Documents/ai-video-editor && claude --add-dir ~/Movies/"AI Video Editor"
+~/Documents/ai-video-editor/bin/start-agent
 ```
-`--add-dir` gives the agent access to the media workspace. It reads `CLAUDE.md` and knows the workflow.
+On first launch, sign in with your **Claude account** (Pro or Max) in the browser window.
+The launcher starts Claude Code in the repo with access to the media workspace; the agent reads
+`CLAUDE.md` and knows the workflow.
+
+### Runs on your Claude subscription, not API credits
+Claude Code uses an `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` environment variable ahead of a
+claude.ai login, which would bill API credits. This repo prevents that in two ways:
+- `bin/start-agent` removes both variables **for the agent session only**; your shell and other
+  projects keep them.
+- `.claude/settings.json` sets `"forceLoginMethod": "claudeai"`, so an API credential can't stand
+  in for the subscription login.
+
+Check it inside Claude Code with `/status`: the login method should be your Claude account, and
+`/usage` shows plan usage bars rather than a cost. If you started `claude` directly with an API key
+in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 
 ## Where things live
 | Place | What |
@@ -121,14 +135,17 @@ Only changed shots are re-rendered, so small edits are quick.
 | `doctor` shows `video encoder: libx264` | renders still work, just slower; check `brew info ffmpeg-full` |
 | Colours look washed out | `zscale` missing in `doctor`: `brew install ffmpeg-full` |
 | `whisper.cpp or a Whisper model is missing` | re-run `scripts/install_macos.sh` |
-| Agent can't see your footage | start it with `--add-dir` for the folder, or move clips into `raw footage/` |
+| Agent can't see your footage | pass the folder: `bin/start-agent --add-dir ~/Videos/trip`, or move clips into `raw footage/` |
+| Claude Code asks to use an API key, or `/usage` shows a cost | start with `bin/start-agent`; decline the key; `/logout` then sign in with your Claude account |
 | `ERROR: checksum mismatch` during install | the file changed upstream or the download was corrupted; re-run the script, and open an issue if it repeats |
 | Terminal "Operation not permitted" on Movies/Downloads | System Settings -> Privacy & Security -> Files and Folders -> allow Terminal |
 
 ## Code map
 | Path | What it is |
 |---|---|
-| `bin/ave` | command launcher (`bin/ave --help`) |
+| `bin/ave` | toolkit command launcher (`bin/ave --help`) |
+| `bin/start-agent` | starts the agent on your Claude subscription |
+| `.claude/settings.json` | project setting: claude.ai login only |
 | `scripts/install_macos.sh` | one-time macOS install |
 | `ave/` | the toolkit, one responsibility per module (map in `ave/__init__.py`) |
 | `ave/commands/` | one file per command: `doctor`, `scan_clips`, `analyze_style`, `render_video`, ... |
