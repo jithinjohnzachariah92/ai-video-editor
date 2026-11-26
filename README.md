@@ -7,7 +7,7 @@ reference videos, proposes a storyboard, and renders a **4K** video once you app
 1. Clone the repo next to your other projects and run setup in **Terminal**:
    ```
    git clone https://github.com/jithinjohnzachariah92/ai-video-editor.git ~/Documents/ai-video-editor
-   bash ~/Documents/ai-video-editor/tools/setup.sh
+   bash ~/Documents/ai-video-editor/scripts/install_macos.sh
    ```
    It installs Homebrew (asks for your Mac password), ffmpeg, whisper.cpp, yt-dlp, Python packages
    and a Whisper model, and creates the media workspace in `~/Movies/AI Video Editor`.
@@ -22,7 +22,7 @@ reference videos, proposes a storyboard, and renders a **4K** video once you app
 ## Where things live
 | Place | What |
 |---|---|
-| this repo (`~/Documents/ai-video-editor`) | code: `tools/`, built-in `styles/`, `CLAUDE.md` |
+| this repo (`~/Documents/ai-video-editor`) | code: `ave/`, `bin/`, `scripts/`, built-in `styles/`, `CLAUDE.md`, `docs/` |
 | `~/Movies/AI Video Editor/raw footage` | clips to edit |
 | `.../reference` | style references and their analysis sheets |
 | `.../styles` | your own style sheets |
@@ -42,26 +42,18 @@ there would upload gigabytes to iCloud. Set `AVE_HOME` to use a different media 
 
 The render cache in `projects/<name>/cache/` can be deleted any time to free space.
 
-## Architecture
-Local-first: footage, rendering and speech-to-text stay on the Mac.
-
-```
-Local storage (raw 4K footage)
-  -> Media engine: ffmpeg, whisper.cpp, Silero VAD, scene detection   [tools/ave.py]
-  -> Orchestration agent: Claude Code + CLAUDE.md                      [done]
-  -> Video editor: cuts, audio, captions, 4K render                    [done]
-  -> Metadata generator: title, description, chapters, thumbnail       [planned]
-  -> Human approval gates: edit approval, then publish approval        [edit gate done]
-  -> YouTube Data API: upload as private/scheduled                     [planned]
-  -> Analytics: retention, CTR, search terms -> SQLite history -> agent [planned]
-```
-
-## Roadmap
-- [ ] SQLite history linking storyboards to per-video performance
-- [ ] Metadata + thumbnail generator from scan sheets and transcripts
-- [ ] YouTube upload (private by default) with OAuth tokens in the macOS Keychain
-- [ ] YouTube Analytics pull and an insights report per video
-- [ ] TypeScript orchestration layer on the Claude Agent SDK
+## Code map
+| Path | What it is |
+|---|---|
+| `bin/ave` | command launcher (`bin/ave --help`) |
+| `scripts/install_macos.sh` | one-time macOS install |
+| `ave/` | the toolkit, one responsibility per module (map in `ave/__init__.py`) |
+| `ave/commands/` | one file per command: `doctor`, `scan_clips`, `analyze_style`, `render_video`, ... |
+| `ave/render/` | render pipeline stages (see `docs/architecture.md`) |
+| `styles/` | built-in style sheets |
+| `tests/` | unit tests: `python3 -m unittest discover -s tests -t .` |
+| `CLAUDE.md` + `docs/agent/` | the agent's instructions, one topic per file |
+| `docs/architecture.md`, `docs/roadmap.md` | design and what's next |
 
 ## Licences
 Code: MIT. Downloaded at setup, not stored in this repo: Poppins font (SIL Open Font License),

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Wrapper: prefers the full ffmpeg build and the toolkit's own Python environment.
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Launcher: prefers the full ffmpeg build and the toolkit's own Python environment.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if command -v brew >/dev/null 2>&1; then
   d="$(brew --prefix)/opt/ffmpeg-full/bin"
   [[ -d "$d" ]] && export PATH="$d:$PATH"
 fi
 PY="${AVE_VENV:-$HOME/.ai-video-editor/venv}/bin/python"
 [[ -x "$PY" ]] || PY=python3
-exec "$PY" "$HERE/ave.py" "$@"
+PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m ave "$@"

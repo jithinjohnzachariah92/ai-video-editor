@@ -1,0 +1,41 @@
+"""`ave doctor` - check tools, encoders, models, fonts and folders."""
+import shutil
+
+from ave.ffmpeg_capabilities import chosen_encoder, ffmpeg_has
+from ave.process_runner import log, run
+from ave.text.whisper_transcription import whisper_binary, whisper_model
+from ave.workspace_paths import FONTS, MEDIA_HOME, MODELS, REPO_ROOT
+
+HELP = "check tools, encoders, models and fonts"
+
+
+def add_parser(subparsers):
+    subparsers.add_parser("doctor", help=HELP).set_defaults(run=run_command)
+
+
+def _line(ok, text):
+    log(f"{'OK ' if ok else '-- '}{text}")
+
+
+def run_command(args):
+    has_ffmpeg = bool(shutil.which("ffmpeg"))
+    version = run(["ffmpeg", "-version"], capture=True, check=False).stdout.decode().splitlines()[:1] if has_ffmpeg else []
+    _line(has_ffmpeg, f"ffmpeg: {version[0] if version else 'missing'}")
+    if has_ffmpeg:
+        _line(True, f"video encoder: {chosen_encoder()}  (4K exports)")
+        _line(ffmpeg_has("filters", "zscale"), "zscale (HDR->SDR tone-mapping)")
+        _line(ffmpeg_has("filters", "subtitles"), "libass subtitles (captions/titles)")
+    _line(whisper_binary(), f"whisper.cpp: {whisper_binary() or 'missing'}")
+    _line(whisper_model(), f"whisper model: {whisper_model() or 'missing (models/ggml-*.bin)'}")
+    _line((MODELS / "silero_vad.onnx").exists(), "Silero VAD speech model")
+    for module in ("numpy", "PIL", "onnxruntime"):
+        try:
+            __import__(module)
+            _line(True, f"python: {module}")
+        except ImportError:
+            _line(False, f"python: {module} missing")
+    _line(shutil.which("yt-dlp"), "yt-dlp (your own uploads only)")
+    families = sorted({p.stem.split("-")[0] for p in FONTS.glob("*.ttf")})
+    _line(families, f"fonts: {', '.join(families) or 'none'}")
+    log(f"code: {REPO_ROOT}")
+    log(f"media workspace: {MEDIA_HOME}{'' if MEDIA_HOME.exists() else '  (missing - run scripts/install_macos.sh)'}")

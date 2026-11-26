@@ -7,7 +7,7 @@
 *.wav
 *.mp3
 
-tools/.venv/
+.venv/
 
 # Secrets - OAuth tokens belong in the macOS Keychain
 .env

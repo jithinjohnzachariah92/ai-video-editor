@@ -1,0 +1,68 @@
+"""Render each shot into its own 4K video segment (no audio), cached by a hash of its settings.
+
+Re-running a render after a small storyboard change only re-renders the shots that changed.
+A segment is written to a temp name and renamed when complete, so an interrupted render
+never leaves a broken file in the cache.
+"""
+from ave.ffmpeg_capabilities import video_encoder_args
+from ave.process_runner import log, run, short_hash
+from ave.style_sheets import deep_merge
+from ave.text.ass_subtitle_format import ass_header, write_ass_window
+from ave.video.frame_fitting import frame_filtergraph
+from ave.workspace_paths import FONTS
+
+
+def shot_fades(shot, shot_count, storyboard, dip_seconds):
+    """(fade_in, fade_out) seconds. First/last shots use the storyboard's fade_in/fade_out;
+    shots in between use the style's dip-to-black length (0 for straight cuts).
+    A shot's own fade_in/fade_out always wins."""
+    is_first, is_last = shot.index == 0, shot.index == shot_count - 1
+    default_in = float(storyboard.get("fade_in", 0)) if is_first else dip_seconds
+    default_out = float(storyboard.get("fade_out", 0)) if is_last else dip_seconds
+    return float(shot.spec.get("fade_in", default_in)), float(shot.spec.get("fade_out", default_out))
+
+
+def segment_filtergraph(job, shot, shot_count, dip_seconds):
+    grade = deep_merge(job.style.get("grade", {}), shot.spec.get("grade"))
+    graph = frame_filtergraph(shot.info, job.output_format, shot.spec, grade)
+    if abs(shot.speed - 1) > 1e-3:
+        graph += f",setpts=PTS/{shot.speed}"
+    graph += f",fps={job.fps}"
+    fade_in, fade_out = shot_fades(shot, shot_count, job.storyboard, dip_seconds)
+    if fade_in > 0:
+        graph += f",fade=t=in:st=0:d={fade_in:.2f}"
+    if fade_out > 0:
+        graph += f",fade=t=out:st={max(0, shot.length - fade_out):.3f}:d={fade_out:.2f}"
+    return graph
+
+
+def render_video_segments(job, shots, text_events):
+    job.segments_dir.mkdir(parents=True, exist_ok=True)
+    transitions = job.style.get("transitions", {})
+    dip = float(transitions.get("dip_sec", 0.12)) if transitions.get("type") == "dip" else 0.0
+    header = ass_header(job.style, job.output_format)
+    fonts_dir = str(FONTS).replace("'", "")
+    encoder_args = video_encoder_args(job.codec)
+    paths = []
+    for shot in shots:
+        graph = segment_filtergraph(job, shot, len(shots), dip)
+        ass_name = f"s{shot.index:03d}.ass"
+        ass_path = job.segments_dir / ass_name
+        has_text = write_ass_window(ass_path, header, text_events, shot.start, shot.start + shot.length)
+        if has_text:
+            graph += f",subtitles=filename={ass_name}:fontsdir='{fonts_dir}'"
+        cache_key = short_hash([graph, ass_path.read_text() if has_text else "", shot.source_in,
+                                shot.frames, shot.info["path"], encoder_args])
+        out = job.segments_dir / f"{shot.index:03d}_{cache_key}.mp4"
+        paths.append(out)
+        label = f"[{shot.index + 1}/{len(shots)}] {shot.info['name']}"
+        if out.exists():
+            log(f"{label} cached")
+            continue
+        log(f"{label} in={shot.source_in} {shot.length:.2f}s")
+        tmp = out.with_suffix(".tmp.mp4")
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{shot.source_in:.3f}", "-t", f"{shot.source_duration + 0.5:.3f}",
+             "-i", shot.info["path"], "-vf", graph, "-frames:v", str(shot.frames), "-an", "-map_metadata", "-1"]
+            + encoder_args + ["-r", str(job.fps), tmp.name], cwd=job.segments_dir)
+        tmp.rename(out)
+    return paths

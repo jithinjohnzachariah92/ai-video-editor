@@ -1,6 +1,6 @@
 #!/bin/bash
 # AI Video Editor - one-time setup for macOS (Apple Silicon or Intel).
-# Run in Terminal:  bash ~/Movies/"AI Video Editor"/tools/setup.sh
+# Run in Terminal:  bash ~/Documents/ai-video-editor/scripts/install_macos.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"          # code (this repo)
 DATA="${AVE_HOME:-$HOME/Movies/AI Video Editor}"                 # footage, renders, models
@@ -39,7 +39,7 @@ done
 [[ -f "$DATA/models/silero_vad.onnx" ]] || curl -sL --fail -o "$DATA/models/silero_vad.onnx" \
   "https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx"
 
-# 5. Whisper model (speech-to-text for captions). Override: AVE_WHISPER=medium bash setup.sh
+# 5. Whisper model (speech-to-text for captions). Override: AVE_WHISPER=medium bash install_macos.sh
 MODEL="${AVE_WHISPER:-small}"
 if ! ls "$DATA/models"/ggml-*.bin >/dev/null 2>&1; then
   echo "== Downloading Whisper model: $MODEL"
@@ -47,8 +47,8 @@ if ! ls "$DATA/models"/ggml-*.bin >/dev/null 2>&1; then
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$MODEL.bin"
 fi
 
-chmod +x "$HERE/tools/ave"
+chmod +x "$HERE/bin/ave"
 echo "== Check"
-"$HERE/tools/ave" doctor
+"$HERE/bin/ave" doctor
 echo
 echo "Done. Next:  cd \"$HERE\" && claude --add-dir \"$DATA\""
