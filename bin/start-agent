@@ -71,8 +71,14 @@ else
     (cd "$REPO/web" && npm install --no-audit --no-fund) > "$LOG_DIR/studio-install.log" 2>&1 \
       || fail "npm install failed; see $LOG_DIR/studio-install.log"
   fi
-  say "Starting the creator studio..."
-  (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npx --no-install next dev --port "$PORT") > "$LOG_DIR/studio-server.log" 2>&1 &
+  say "Starting the creator studio... (log: $LOG_DIR/studio-server.log)"
+  if [[ "${1:-}" == "--terminal" ]]; then
+    # the agent's own screen takes this terminal: studio output goes to the log file only
+    (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npx --no-install next dev --port "$PORT") > "$LOG_DIR/studio-server.log" 2>&1 &
+  else
+    # show the studio's output (agent steps, requests, errors) here and keep a copy in the log file
+    (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npx --no-install next dev --port "$PORT") > >(tee "$LOG_DIR/studio-server.log") 2>&1 &
+  fi
   SERVER_PID=$!
   for _ in $(seq 1 60); do
     curl -fsS -o /dev/null --max-time 2 "$URL" 2>/dev/null && break
@@ -93,6 +99,6 @@ if [[ "${1:-}" == "--terminal" ]]; then
   say "Starting the agent in this terminal too (type /exit to quit; the creator studio stops with it)"
   claude --add-dir "$MEDIA" "$@"
 elif [[ -n "$SERVER_PID" ]]; then
-  say "Open a project in the browser and message the agent there. Press Ctrl+C here to stop the studio."
+  say "Open a project in the browser and message the agent there. The studio's log follows below; Ctrl+C stops it."
   wait "$SERVER_PID"
 fi

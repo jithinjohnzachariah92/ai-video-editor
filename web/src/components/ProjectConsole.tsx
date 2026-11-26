@@ -112,8 +112,17 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint 
     setBusy(data.busy);
   }, [project]);
 
+  // Refresh the server-rendered parts (storyboard, latest render) only when something finished: on a
+  // busy -> idle change or a finished toolkit run. Refreshing on every connection reloaded the page in a
+  // loop. The router lives in a ref so a refresh can never re-run the effect and reconnect the stream.
+  const routerRef = useRef(router);
+  routerRef.current = router;
+  const wasBusy = useRef(initialBusy);
+
   useEffect(() => {
+    const refresh = () => routerRef.current.refresh();
     const source = new EventSource(api(project, "/stream"));
+    const connectedAt = Date.now();
     source.onopen = () => {
       setConnected(true);
       void loadHistory();
@@ -123,18 +132,19 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint 
       const event = JSON.parse(message.data) as AgentUiEvent;
       if (event.kind === "status") {
         setBusy(event.busy);
-        if (!event.busy) router.refresh(); // new storyboard / render may exist
+        if (wasBusy.current && !event.busy) refresh(); // the agent finished: new storyboard / render may exist
+        wasBusy.current = event.busy;
         return;
       }
       if (event.kind === "run_event") {
         setRunEvents((previous) => (event.event.type === "run_started" ? [event.event] : [...previous, event.event]));
-        if (event.event.type === "run_finished") router.refresh();
+        if (event.event.type === "run_finished" && Date.parse(event.event.ts) > connectedAt) refresh(); // not a replayed old run
         return;
       }
       setEvents((previous) => [...previous, event]);
     };
     return () => source.close();
-  }, [project, loadHistory, router]);
+  }, [project, loadHistory]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });

@@ -10,6 +10,7 @@
 import { query as sdkQuery, type CanUseTool, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { now, isSubscriptionCredential, summarizeToolInput, toUiEvents, type AgentUiEvent } from "@/server/agent/agentEvents";
+import { logAgentEvent } from "@/server/agent/agentLog";
 import { agentEnv, PRE_APPROVED_COMMANDS, READ_ONLY_TOOLS, studioContext } from "@/server/agent/agentEnvironment";
 import { requestApproval } from "@/server/agent/approvals";
 import { appendConversation } from "@/server/agent/conversationLog";
@@ -46,6 +47,7 @@ export const createAgentRunner = (deps: RunnerDeps) => {
   const emit = (project: string, event: AgentUiEvent) => {
     appendConversation(project, event);
     publish(project, event);
+    logAgentEvent(project, event);
   };
 
   const permissionPrompt = (project: string): CanUseTool => async (toolName, input, options) => {
