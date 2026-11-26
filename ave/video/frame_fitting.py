@@ -21,6 +21,14 @@ def crop_box(src_w, src_h, out_w, out_h, zoom=1.0, crop_x=0.5, crop_y=0.5):
     return w, h, int((src_w - w) * crop_x), int((src_h - h) * crop_y)
 
 
+def region_filtergraph(info, region, grade):
+    """Crop to a source region and tone-map/grade it at source resolution, without scaling.
+    Used for keyframed camera moves, which scale to 4K themselves after the move."""
+    w, h, x, y = region
+    chain = [] if (w, h) == (info["width"], info["height"]) else [f"crop={w}:{h}:{x}:{y}"]
+    return ",".join(chain + tonemap_filters(info) + grade_filters(grade) + ["format=yuv420p"])
+
+
 def frame_filtergraph(info, output_format, shot, grade):
     out_w, out_h = OUTPUT_SIZES[output_format]
     src_w, src_h = info["width"], info["height"]

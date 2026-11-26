@@ -27,6 +27,11 @@
 }
 ```
 
+- **Keyframes (camera moves):** a shot's `"keyframes"` list animates zoom / pan / tilt:
+  `[{"t": 0, "zoom": 1.0, "crop_x": 0.3}, {"t": 2.0, "zoom": 1.25, "crop_x": 0.6, "ease": "out"}]`.
+  `t` = seconds from the shot start; missing values carry over; `ease` (`linear`|`in`|`out`|`in_out`,
+  default `in_out`) shapes the move into that keyframe. Tilt = `crop_y` change with zoom > 1. Keep
+  zoom ≤ 1.3 on 4K sources (more looks soft), `fit` must be `fill`. Code: `ave/video/keyframe_motion.py`.
 - Text styles: `title`, `subtitle`, `label` (boxed), `caption`. `y` is percent from the top.
 - Shot `text` times are relative to the shot; `overlays` times are relative to the whole video.
 - Code: `ave/render/storyboard_job.py` (loading), `ave/render/timeline.py` (shot timing).

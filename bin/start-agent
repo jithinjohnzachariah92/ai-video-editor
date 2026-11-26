@@ -1,8 +1,9 @@
 #!/bin/bash
 # Start the AI Video Editor: one command for everything.
 #   1. Claude sign-in: must be your Claude account (Pro / Max), never API credits
-#   2. Creator studio web app: installed on first run, started, opened in your browser
-#   3. The agent (Claude Code) in this terminal; the web app stops when you exit the agent
+#   2. Creator studio web app: installed/updated when needed, started, opened in your browser.
+#      Talk to the agent there. Ctrl+C here stops the studio.
+#   bin/start-agent --terminal   also starts the agent in this terminal (the studio stops with it)
 #
 # Claude Code prefers ANTHROPIC_AUTH_TOKEN / ANTHROPIC_API_KEY over a claude.ai login, so both are
 # removed for this session only. The repo's .claude/settings.json also sets forceLoginMethod=claudeai.
@@ -65,13 +66,13 @@ mkdir -p "$LOG_DIR"
 if curl -fsS -o /dev/null --max-time 2 "$URL" 2>/dev/null; then
   say "Creator studio already running at $URL"
 else
-  if [[ ! -d "$REPO/web/node_modules" ]]; then
-    say "Installing the creator studio (first run only)..."
+  if [[ ! -d "$REPO/web/node_modules" || "$REPO/web/package-lock.json" -nt "$REPO/web/node_modules/.package-lock.json" ]]; then
+    say "Installing the creator studio's packages (first run, or after an update)..."
     (cd "$REPO/web" && npm install --no-audit --no-fund) > "$LOG_DIR/studio-install.log" 2>&1 \
       || fail "npm install failed; see $LOG_DIR/studio-install.log"
   fi
   say "Starting the creator studio..."
-  (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npm run dev -- --port "$PORT") > "$LOG_DIR/studio-server.log" 2>&1 &
+  (cd "$REPO/web" && AVE_HOME="$MEDIA" exec npx --no-install next dev --port "$PORT") > "$LOG_DIR/studio-server.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 60); do
     curl -fsS -o /dev/null --max-time 2 "$URL" 2>/dev/null && break
@@ -85,7 +86,13 @@ if [[ -z "${AVE_NO_BROWSER:-}" ]] && command -v open >/dev/null 2>&1; then
   open "$URL"
 fi
 
-# --- 3. The agent -------------------------------------------------------------------------------
-cd "$REPO"
-say "Starting the agent (type /exit to quit; the creator studio stops with it)"
-claude --add-dir "$MEDIA" "$@"
+# --- 3. Where you talk to the agent ------------------------------------------------------------
+if [[ "${1:-}" == "--terminal" ]]; then
+  shift
+  cd "$REPO"
+  say "Starting the agent in this terminal too (type /exit to quit; the creator studio stops with it)"
+  claude --add-dir "$MEDIA" "$@"
+elif [[ -n "$SERVER_PID" ]]; then
+  say "Open a project in the browser and message the agent there. Press Ctrl+C here to stop the studio."
+  wait "$SERVER_PID"
+fi

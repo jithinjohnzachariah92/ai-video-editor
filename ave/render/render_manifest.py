@@ -45,6 +45,7 @@ def techniques(job, shots, total, text_events):
         "map_shots": sum(1 for s in job.storyboard.get("shots", []) if s.get("route")),
         "stabilized_shots": sum(1 for s in shots if s.spec.get("stabilize")),
         "speed_changed_shots": sum(1 for s in shots if abs(s.speed - 1) > 1e-3),
+        "keyframed_shots": sum(1 for s in shots if s.spec.get("keyframes")),
         "fit_shots": sum(1 for s in shots if s.spec.get("fit") == "fit"),
         "text_items": len([e for e in text_events if e[2] != "caption"]),
     }
