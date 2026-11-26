@@ -1,0 +1,87 @@
+import { getDb } from "@/server/db/client";
+import { folderSize, formatBytes, listProjects, type ProjectOverview } from "@/server/workspace/projects";
+import { paths } from "@/server/workspace/paths";
+
+// Reads the media workspace on every request: never prerender at build time.
+export const dynamic = "force-dynamic";
+
+const RunBadge = ({ project }: { project: ProjectOverview }) => {
+  const run = project.lastRun;
+  if (!run) return <span className="badge muted">no runs yet</span>;
+  if (run.status === "running") {
+    const progress = run.shotsTotal ? ` · ${run.shotsDone}/${run.shotsTotal} shots` : "";
+    return <span className="badge running">running · {run.currentStage ?? "…"}{progress}</span>;
+  }
+  if (run.status === "failed") return <span className="badge failed" title={run.error ?? ""}>failed</span>;
+  return <span className="badge ok">ok{run.seconds !== null ? ` · ${Math.round(run.seconds)}s` : ""}</span>;
+};
+
+const formatDuration = (seconds: number | null) =>
+  seconds === null ? "–" : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+
+const databaseStatus = () => {
+  try {
+    getDb();
+    return "ready";
+  } catch (error) {
+    return `error: ${(error as Error).message}`;
+  }
+};
+
+const HomePage = async () => {
+  const [projects, sharedBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking)]);
+  const workingTotal = projects.reduce((sum, p) => sum + p.workingBytes, 0) + sharedBytes;
+  const db = databaseStatus();
+
+  return (
+    <>
+      <section className="summary">
+        <div>
+          <h1>Projects</h1>
+          <p className="muted">Media workspace: <code>{paths().home}</code></p>
+        </div>
+        <dl className="stats">
+          <div><dt>Projects</dt><dd>{projects.length}</dd></div>
+          <div><dt>Working files</dt><dd>{formatBytes(workingTotal)}</dd></div>
+          <div><dt>Database</dt><dd className={db === "ready" ? "" : "error"}>{db}</dd></div>
+        </dl>
+      </section>
+
+      {projects.length === 0 ? (
+        <p className="empty">No projects yet. Start the agent and create one: <code>bin/ave new my_video</code></p>
+      ) : (
+        <table className="projects">
+          <thead>
+            <tr>
+              <th>Project</th><th>Format</th><th>Shots</th><th>Last render</th><th>Length</th>
+              <th>Output</th><th>Last run</th><th className="num">Working files</th>
+            </tr>
+          </thead>
+          <tbody>
+            {projects.map((p) => (
+              <tr key={p.name}>
+                <td><strong>{p.title}</strong>{p.title !== p.name && <div className="muted small">{p.name}</div>}</td>
+                <td>{p.format ?? "–"}</td>
+                <td>{p.shotCount}</td>
+                <td>{p.lastRender ? new Date(p.lastRender.renderedAt).toLocaleString("en-GB") : "–"}</td>
+                <td>{formatDuration(p.lastRender?.durationSeconds ?? null)}</td>
+                <td>
+                  {p.lastRender?.resolution ?? "–"}
+                  {p.lastRender?.is4k === false && <span className="badge failed">not 4K</span>}
+                </td>
+                <td><RunBadge project={p} /></td>
+                <td className="num">{formatBytes(p.workingBytes)}</td>
+              </tr>
+            ))}
+            <tr className="shared">
+              <td colSpan={7} className="muted">Shared caches (scans, transcripts, map data)</td>
+              <td className="num">{formatBytes(sharedBytes)}</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+};
+
+export default HomePage;

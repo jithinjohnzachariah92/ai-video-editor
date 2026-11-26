@@ -1,0 +1,46 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --line: #262b36;
+  --text: #e6e8ee;
+  --muted: #8a92a6;
+  --ok: #3ecf8e;
+  --run: #f5b84b;
+  --fail: #ff6b6b;
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; color: #c9d1e6; }
+
+.topbar {
+  display: flex; gap: 12px; align-items: baseline;
+  padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.brand { font-weight: 700; letter-spacing: 0.02em; }
+.page { padding: 28px; max-width: 1200px; margin: 0 auto; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.error { color: var(--fail); }
+
+.summary { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 20px; }
+.summary h1 { margin: 0 0 4px; font-size: 24px; }
+.summary p { margin: 0; }
+.stats { display: flex; gap: 28px; margin: 0; }
+.stats dt { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.stats dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; }
+
+.projects { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.projects th, .projects td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; vertical-align: top; }
+.projects th { font-size: 12px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+.projects .num { text-align: right; font-variant-numeric: tabular-nums; }
+.projects tr.shared td { border-bottom: none; }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; margin-left: 4px; }
+.badge.ok { color: var(--ok); }
+.badge.running { color: var(--run); }
+.badge.failed { color: var(--fail); }
+.badge.muted { color: var(--muted); }
+.empty { padding: 24px; background: var(--panel); border: 1px dashed var(--line); border-radius: 8px; }

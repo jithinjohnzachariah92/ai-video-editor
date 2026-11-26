@@ -54,6 +54,16 @@ Check it inside Claude Code with `/status`: the login method should be your Clau
 `/usage` shows plan usage bars rather than a cost. If you started `claude` directly with an API key
 in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 
+## Creator studio (web app, in progress)
+A local web app for the agent lives in `web/` (Next.js + TypeScript). Phase 0 shows your projects, their
+last render, live run status and working-file sizes. Needs Node 22+.
+```
+cd ~/Documents/ai-video-editor/web
+npm install          # once (builds the SQLite driver for your Mac)
+npm run dev          # then open http://localhost:3210
+```
+Checks: `npm run typecheck`, `npm test`. The plan is in `docs/product/`.
+
 ## Where things live
 | Place | What |
 |---|---|
@@ -158,6 +168,7 @@ Only changed shots are re-rendered, so small edits are quick.
 | `tests/` | unit tests: `python3 -m unittest discover -s tests -t .` |
 | `CLAUDE.md` + `docs/agent/` | the agent's instructions, one topic per file |
 | `docs/architecture.md`, `docs/roadmap.md` | design and what's next |
+| `web/` | creator studio web app (Next.js): `app/` pages, `src/server/` (workspace, events, db), `drizzle/` migrations |
 | `docs/product/` | plan for the creator studio web app (vision, design, data model, learning loop, phases, risks) |
 
 ## Licences
