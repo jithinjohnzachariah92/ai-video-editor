@@ -20,7 +20,7 @@ erDiagram
     INSIGHT }o--o{ VIDEO : "based on"
     APPROVAL }o--|| PROJECT : "gate in"
 
-    PROJECT { int id string name string brief datetime created }
+    PROJECT { int id string name string brief string status datetime created datetime archived }
     STORYBOARD_VERSION { int id int project_id int version json storyboard string status }
     AGENT_SESSION { int id int project_id string sdk_session_id datetime started }
     VIDEO { int id int project_id int parent_id string kind string format float duration }
@@ -35,6 +35,11 @@ erDiagram
     INSIGHT { int id text statement int sample_size string date_range string confidence }
     APPROVAL { int id int project_id string gate string decision text note datetime at }
 ```
+
+## Storage
+Disk use is measured from the filesystem when the storage screen opens (not stored), so it is never
+stale. `PROJECT.status` is `active` or `archived`; archiving clears `_working/<project>/` and keeps
+the storyboard and exports.
 
 ## Technique tags (what the learning loop compares)
 Recorded automatically from the storyboard and render manifest, not typed by hand:

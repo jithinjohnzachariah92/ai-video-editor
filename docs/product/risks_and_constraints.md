@@ -8,5 +8,6 @@
 | Upload quota | The YouTube Data API has daily quotas per project. | Uploads are occasional; quota errors surface clearly and retry the next day. |
 | Data validity | A small channel has few videos, so comparisons are noisy. | Confidence labels and sample sizes on every insight; experiments change one thing at a time. |
 | Privacy | Agent sees frames, transcripts and analytics; these reach Anthropic as part of prompts. Analytics data stays in the local DB. | Documented in the README; no third-party analytics; `studio.db` lives in the media workspace, outside the repo. |
-| Safety of actions | Publishing and deleting are irreversible or public. | Publish gate; uploads default to private; the agent never deletes media. |
+| Safety of actions | Publishing and deleting are irreversible or public. | Publish gate; uploads default to private; the agent never deletes media; the storage screen only clears `_working/` without asking, and deleting a project needs confirmation. |
+| Disk space | 4K renders and their caches take gigabytes per project (one 10-minute video used about 4 GB of cache plus a 3 GB export). | Free-space check before renders; per-project sizes on the storage screen; archive clears working files. |
 | Platform rules | Thumbnails and metadata must follow YouTube policies (no misleading thumbnails, no keyword stuffing). | Packaging prompts follow YouTube's metadata policies; the creator approves every package. |

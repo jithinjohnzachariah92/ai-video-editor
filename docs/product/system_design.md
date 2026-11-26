@@ -61,6 +61,38 @@ flowchart TB
 | Media | Files stay in the media workspace; DB stores paths + hashes | No duplication of 4K files |
 | Toolkit events | `ave` writes `events.jsonl` per run (stage, shot, progress, outputs, timings, settings hash) | Also the render manifest the learning loop needs |
 
+## Media workspace layout
+Everything regenerable lives in `_working/`, one folder per project with the same name as in
+`projects/`. Caches keyed by footage rather than by project (scans, transcripts, map data) are shared,
+so several projects built from the same clips don't repeat that work.
+
+```
+~/Movies/AI Video Editor/
+  raw footage/  reference/  music/      inputs (the creator's)
+  styles/                               style sheets
+  projects/<name>/storyboard.json       decisions (keep, back up)
+  export/                               finished videos
+  models/  fonts/                       downloaded by the installer
+  studio.db                             app database
+  _working/                             safe to delete: costs time, never work
+    <project>/render/                   4K shot segments, audio, concat list
+    <project>/maps/                     route-map frames and route data
+    <project>/checks/                   frame-check stills
+    _shared/scans/<footage folder>/     clip index, contact sheets, thumbnails
+    _shared/transcripts/                Whisper word timings per clip
+    _shared/reference_frames/           frames from style references
+    _shared/map_data/                   OpenStreetMap downloads
+```
+
+| Action (storage screen) | Effect | Reversible? |
+|---|---|---|
+| Clear project working files | deletes `_working/<project>/`; next render rebuilds | yes, by re-rendering |
+| Clear shared caches | deletes `_working/_shared/`; next scan/map step is slower | yes, by re-running |
+| Archive project | keeps storyboard + exports, clears its working files, marks it archived | yes |
+| Delete project | removes storyboard and working files; exports only if ticked | no: confirmation required |
+
+Inputs (`raw footage/`, `reference/`, `music/`) are never deleted by the app.
+
 ## Main flows
 
 ```mermaid
@@ -98,4 +130,5 @@ web/
   server/db/           schema.ts, migrations
   server/events/       ave event reader, SSE broadcaster
   server/youtube/      oauth.ts, upload.ts, analytics.ts
+  server/storage/      disk usage per project, clear/archive actions, free-space checks
 ```
