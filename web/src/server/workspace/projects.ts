@@ -3,7 +3,7 @@
  * in _working/<name>/, finished videos in export/. The filesystem is the source of truth; the studio
  * database (later phases) indexes it and adds what the filesystem can't hold (approvals, analytics).
  */
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
 
 import { latestRun, type RunSummary } from "@/server/events/runEvents";
@@ -18,12 +18,33 @@ export interface RenderManifestSummary {
   loudnessLufs: number | null;
   outputPath: string | null;
   techniques: Record<string, unknown>;
+  chapters: Chapter[];
+}
+
+export interface Chapter {
+  start: number;
+  title: string;
+}
+
+/** A short proposed from a long route video (projects/<long>/shorts_proposals.json, see `ave propose-shorts`). */
+export interface ShortProposal {
+  id: string;
+  kind: "reel" | "story";
+  legs: number[];
+  title: string;
+  targetSeconds: number;
+  reason: string;
 }
 
 export interface ProjectOverview {
   name: string;
   title: string;
   format: string | null;
+  /** The long video this short was cut from (storyboard "parent"), or null. */
+  parent: string | null;
+  kind: "video" | "short";
+  /** The storyboard has a route ("legs"), so `ave propose-shorts` works on it. */
+  hasRoute: boolean;
   shotCount: number;
   renders: number;
   lastRender: RenderManifestSummary | null;
@@ -64,6 +85,9 @@ const toManifestSummary = (manifest: unknown): RenderManifestSummary | null => {
     loudnessLufs: typeof output.loudness_lufs === "number" ? output.loudness_lufs : null,
     outputPath: typeof output.path === "string" ? output.path : null,
     techniques: isRecord(manifest.techniques) ? manifest.techniques : {},
+    chapters: Array.isArray(manifest.chapters)
+      ? manifest.chapters.filter(isRecord).map((c) => ({ start: Number(c.start ?? 0), title: String(c.title ?? "") }))
+      : [],
   };
 };
 
@@ -85,6 +109,9 @@ export const loadProject = async (name: string): Promise<ProjectOverview | null>
     name,
     title: typeof sb.name === "string" ? sb.name : name,
     format: typeof sb.format === "string" ? sb.format : null,
+    parent: typeof sb.parent === "string" ? sb.parent : null,
+    kind: sb.kind === "short" || typeof sb.parent === "string" ? "short" : "video",
+    hasRoute: Array.isArray(sb.legs) && sb.legs.length > 0,
     shotCount: Array.isArray(sb.shots) ? sb.shots.length : 0,
     renders: manifestFiles.length,
     lastRender,
@@ -101,6 +128,48 @@ export const listProjects = async (): Promise<ProjectOverview[]> => {
   return projects
     .filter((p): p is ProjectOverview => p !== null)
     .sort((a, b) => (b.lastRender?.renderedAt ?? "").localeCompare(a.lastRender?.renderedAt ?? ""));
+};
+
+/** Long videos first (newest render first), each followed by its shorts; orphaned shorts stay visible. */
+export const groupFamilies = (projects: ProjectOverview[]): { project: ProjectOverview; depth: 0 | 1 }[] => {
+  const names = new Set(projects.map((p) => p.name));
+  const childrenOf = new Map<string, ProjectOverview[]>();
+  for (const p of projects) {
+    if (p.parent && names.has(p.parent)) childrenOf.set(p.parent, [...(childrenOf.get(p.parent) ?? []), p]);
+  }
+  return projects
+    .filter((p) => !p.parent || !names.has(p.parent))
+    .flatMap((p) => [
+      { project: p, depth: 0 as const },
+      ...(childrenOf.get(p.name) ?? []).sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ project: c, depth: 1 as const })),
+    ]);
+};
+
+export const loadShortProposals = async (name: string): Promise<ShortProposal[]> => {
+  try {
+    const data = await readJson(join(paths().projects, name, "shorts_proposals.json"));
+    const list = isRecord(data) && Array.isArray(data.proposals) ? data.proposals.filter(isRecord) : [];
+    return list.map((p): ShortProposal => ({
+      id: String(p.id ?? ""),
+      kind: p.kind === "story" ? "story" : "reel",
+      legs: Array.isArray(p.legs) ? p.legs.map(Number) : [],
+      title: String(p.title ?? ""),
+      targetSeconds: Number(p.target_seconds ?? 0),
+      reason: String(p.reason ?? ""),
+    })).filter((p) => p.id);
+  } catch {
+    return [];
+  }
+};
+
+/** Free bytes on the volume holding the media workspace, or null if it can't be read. */
+export const freeDiskBytes = async (): Promise<number | null> => {
+  try {
+    const info = await statfs(paths().home);
+    return Number(info.bavail) * Number(info.bsize);
+  } catch {
+    return null;
+  }
 };
 
 export const formatBytes = (bytes: number): string => {

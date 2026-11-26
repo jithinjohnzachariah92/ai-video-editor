@@ -1,6 +1,7 @@
 """`ave doctor` - check tools, encoders, models, fonts and folders."""
 import shutil
 
+from ave.disk_space import free_bytes, render_bytes_needed
 from ave.ffmpeg_capabilities import chosen_encoder, ffmpeg_has
 from ave.process_runner import log, run
 from ave.text.whisper_transcription import whisper_binary, whisper_model
@@ -48,6 +49,8 @@ def _storage_report():
     usage = working_usage(MEDIA_HOME)
     total = sum(size for _, size in usage)
     log(f"working files ({WORKING}, safe to delete): {human_size(total)}")
+    log(f"free disk space: {human_size(free_bytes(MEDIA_HOME))} (a 10-min 4K render needs up to "
+        f"{human_size(render_bytes_needed(600))})")
     for name, size in usage:
         log(f"   {human_size(size):>9}  {name}{'  (shared caches)' if name == '_shared' else ''}")
     if legacy_moves(MEDIA_HOME):

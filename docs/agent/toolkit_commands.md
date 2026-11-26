@@ -10,7 +10,12 @@ bin/ave new <name> --format vertical|landscape|square
 bin/ave render <name>                        # project name or path to storyboard.json
 bin/ave migrate-workspace [--dry-run]        # move caches from the old layout into _working/
 bin/ave check <name>.mp4                     # file in export/ or any path: resolution, bitrate, loudness, frame sheet
+bin/ave propose-shorts <long video> [--count 5]   # rank route shorts -> projects/<long>/shorts_proposals.json
+bin/ave make-short <long video> <proposal id> [--name <name>]  # linked vertical short project
 ```
+
+`render` refuses to start when the disk can't hold it (it says how much it needs); `doctor` shows free
+space. Videos with chapters also get `export/<name>.chapters.txt` (YouTube description timestamps).
 
 Renders are cached per shot, so re-running after a small storyboard change only re-renders changed shots.
 Each command's code is in `ave/commands/<command>.py`.

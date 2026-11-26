@@ -9,12 +9,14 @@ Package layout (one responsibility per module):
   clip_files            finding clips on disk
   media_probe           reading a clip's resolution, HDR, GPS, audio
   style_sheets          default style + loading style sheets
+  disk_space            free-space check before renders
   video/                HDR tone-mapping, colour grade, framing to 4K, thumbnails
   audio/                decoding, loudness, speech detection, speech replacement
   text/                 ASS subtitle format, on-screen titles, captions, Whisper
-  maps/                 OpenStreetMap data, walking routes, animated route-map shots
+  maps/                 OpenStreetMap data, walking routes, animated route-map shots, map-area fitting
+  shorts/               route legs -> ranked short proposals -> linked vertical storyboards
   analysis/             contact sheets, reference-video measurements
-  render/               storyboard -> timeline -> text -> video -> audio -> export
+  render/               storyboard -> timeline -> text -> video -> audio -> export; chapters, manifest
   commands/             one file per CLI command
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"

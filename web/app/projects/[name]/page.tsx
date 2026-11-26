@@ -3,13 +3,16 @@ import { join } from "node:path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AskAgentButton } from "@/components/AskAgentButton";
 import { ProjectConsole } from "@/components/ProjectConsole";
 import { StorageActions } from "@/components/StorageActions";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { readConversation } from "@/server/agent/conversationLog";
 import { toMediaUrl } from "@/server/media/mediaFiles";
 import { isValidProjectName } from "@/server/workspace/projectNames";
-import { formatBytes, loadProject } from "@/server/workspace/projects";
+import {
+  formatBytes, listProjects, loadProject, loadShortProposals, type ProjectOverview, type ShortProposal,
+} from "@/server/workspace/projects";
 import { paths } from "@/server/workspace/paths";
 
 export const dynamic = "force-dynamic";
@@ -35,18 +38,82 @@ const readShots = async (project: string): Promise<Shot[]> => {
 const shotSource = (shot: Shot) =>
   shot.route ? (shot.route.overview ? "Map: overview" : `Map: to ${shot.route.to ?? "?"}`) : shot.clip ?? "–";
 
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+const proposeMessage = (name: string) =>
+  `Propose shorts from this video: run bin/ave propose-shorts ${name}, then show me the options as a numbered ` +
+  "list (kind, length, stops, why) with your recommendation. Wait for my pick before making any.";
+
+const makeMessage = (name: string, proposal: ShortProposal) =>
+  `Make the short "${proposal.title}" (proposal ${proposal.id}): run bin/ave make-short ${name} ${proposal.id}, ` +
+  "rewrite the hook, set crop_x per scene for the vertical frame, show me the storyboard, then render once I approve.";
+
+const ShortsCard = ({ project, shorts, proposals }: { project: ProjectOverview; shorts: ProjectOverview[]; proposals: ShortProposal[] }) => {
+  const made = new Set(shorts.map((s) => s.name));
+  return (
+    <div className="card">
+      <h2>Shorts <span className="muted small">{shorts.length} made</span></h2>
+      {shorts.length > 0 && (
+        <ul className="family">
+          {shorts.map((s) => (
+            <li key={s.name}>
+              <Link href={`/projects/${encodeURIComponent(s.name)}`}>{s.title}</Link>
+              <span className="muted small">
+                {s.lastRender?.durationSeconds ? ` · ${s.lastRender.durationSeconds.toFixed(0)}s` : " · not rendered"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {proposals.length > 0 && (
+        <>
+          <h3 className="muted small">Proposals</h3>
+          <ul className="proposals">
+            {proposals.map((p) => (
+              <li key={p.id}>
+                <div>
+                  <span className={`badge ${p.kind === "story" ? "story" : "short"}`}>{p.kind} · ~{Math.round(p.targetSeconds)}s</span>
+                  <strong>{p.title}</strong>
+                </div>
+                <div className="muted small">{p.reason}</div>
+                {made.has(`${project.name}__${p.id}`)
+                  ? <span className="badge ok">made</span>
+                  : <AskAgentButton project={project.name} label="Ask the agent to make this" message={makeMessage(project.name, p)} />}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {project.hasRoute ? (
+        <AskAgentButton project={project.name} primary={proposals.length === 0}
+          label={proposals.length ? "Propose again" : "Propose route shorts"} message={proposeMessage(project.name)} />
+      ) : shorts.length === 0 && (
+        <p className="muted small">Ask the agent in the chat to propose shorts from this video.</p>
+      )}
+    </div>
+  );
+};
+
 const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) => {
   const name = decodeURIComponent((await params).name);
   if (!isValidProjectName(name)) notFound();
   const project = await loadProject(name);
   if (!project) notFound();
-  const shots = await readShots(name);
+  const [shots, everyone, proposals] = await Promise.all([readShots(name), listProjects(), loadShortProposals(name)]);
+  const shorts = everyone.filter((p) => p.parent === name);
+  const chapters = project.lastRender?.chapters ?? [];
   const video = project.lastRender?.outputPath ? toMediaUrl(project.lastRender.outputPath) : null;
   const sheet = project.lastRender?.outputPath ? toMediaUrl(project.lastRender.outputPath.replace(/\.mp4$/, ".check.jpg")) : null;
 
   return (
     <div className="project">
-      <div className="crumbs"><Link href="/">Projects</Link> / <strong>{project.title}</strong></div>
+      <div className="crumbs">
+        <Link href="/">Projects</Link> /{" "}
+        {project.parent && <><Link href={`/projects/${encodeURIComponent(project.parent)}`}>{project.parent}</Link> / </>}
+        <strong>{project.title}</strong>
+        {project.kind === "short" && <span className="badge short">short</span>}
+      </div>
       <div className="project-grid">
         <ProjectConsole project={name} initialEvents={readConversation(name)} initialBusy={agentRunner().isBusy(name)} />
         <aside className="side">
@@ -63,7 +130,18 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
                 {sheet && <details><summary className="muted small">frame check</summary><img className="sheet" src={sheet} alt="Frame check" /></details>}
               </>
             ) : <p className="muted">No render with a manifest yet. Ask the agent to render, or re-render an older project.</p>}
+            {chapters.length > 0 && (
+              <details>
+                <summary className="muted small">{chapters.length} chapters (YouTube timestamps)</summary>
+                <ol className="chapters">
+                  {chapters.map((c) => <li key={c.start}><code>{clock(c.start)}</code> {c.title}</li>)}
+                </ol>
+              </details>
+            )}
           </div>
+          {project.kind === "video" && (project.hasRoute || shorts.length > 0) && (
+            <ShortsCard project={project} shorts={shorts} proposals={proposals} />
+          )}
           <div className="card">
             <h2>Storyboard <span className="muted small">{shots.length} shots · {project.format ?? "?"}</span></h2>
             {shots.length === 0 ? <p className="muted">No shots yet.</p> : (

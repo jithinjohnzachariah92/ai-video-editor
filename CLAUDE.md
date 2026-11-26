@@ -10,6 +10,7 @@ The instructions are split by topic; each file below is loaded with this one.
 @docs/agent/toolkit_commands.md
 @docs/agent/editing_workflow.md
 @docs/agent/storyboard_format.md
+@docs/agent/shorts_from_long_videos.md
 @docs/agent/editing_rules_of_thumb.md
 @docs/agent/channel_analytics_to_edits.md
 @docs/agent/working_on_the_code.md

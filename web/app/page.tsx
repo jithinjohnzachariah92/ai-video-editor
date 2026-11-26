@@ -4,7 +4,7 @@ import { NewProjectForm } from "@/components/NewProjectForm";
 import { StorageActions } from "@/components/StorageActions";
 import { getDb } from "@/server/db/client";
 import { projectStatuses } from "@/server/storage/projectStorage";
-import { folderSize, formatBytes, listProjects, type ProjectOverview } from "@/server/workspace/projects";
+import { folderSize, formatBytes, freeDiskBytes, groupFamilies, listProjects, type ProjectOverview } from "@/server/workspace/projects";
 import { paths } from "@/server/workspace/paths";
 
 // Reads the media workspace on every request: never prerender at build time.
@@ -33,7 +33,7 @@ const databaseStatus = (): { label: string; statuses: Map<string, "active" | "ar
 };
 
 const HomePage = async () => {
-  const [projects, sharedBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking)]);
+  const [projects, sharedBytes, freeBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking), freeDiskBytes()]);
   const workingTotal = projects.reduce((sum, p) => sum + p.workingBytes, 0) + sharedBytes;
   const { label: db, statuses } = databaseStatus();
 
@@ -47,6 +47,7 @@ const HomePage = async () => {
         <dl className="stats">
           <div><dt>Projects</dt><dd>{projects.length}</dd></div>
           <div><dt>Working files</dt><dd>{formatBytes(workingTotal)}</dd></div>
+          <div><dt>Free disk</dt><dd>{freeBytes === null ? "–" : formatBytes(freeBytes)}</dd></div>
           <div><dt>Database</dt><dd className={db === "ready" ? "" : "error"}>{db}</dd></div>
         </dl>
       </section>
@@ -63,9 +64,11 @@ const HomePage = async () => {
             </tr>
           </thead>
           <tbody>
-            {projects.map((p) => (
-              <tr key={p.name}>
+            {groupFamilies(projects).map(({ project: p, depth }) => (
+              <tr key={p.name} className={depth ? "child" : ""}>
                 <td>
+                  {depth === 1 && <span className="tree" aria-hidden>└</span>}
+                  {p.kind === "short" && <span className="badge short">short</span>}
                   <Link href={`/projects/${encodeURIComponent(p.name)}`}><strong>{p.title}</strong></Link>
                   {statuses.get(p.name) === "archived" && <span className="badge muted">archived</span>}
                   {p.title !== p.name && <div className="muted small">{p.name}</div>}

@@ -1,4 +1,5 @@
-"""Run the render stages in order: storyboard -> route maps -> timeline -> text -> video -> audio -> export.
+"""Run the render stages in order: storyboard -> route maps -> timeline -> disk check -> text -> video -> audio
+-> export.
 
 Each stage reports stage_started / stage_finished events (see ave/run_events.py) so a UI can follow it.
 """
@@ -7,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ave import run_events
+from ave.disk_space import check_render_space
 from ave.ffmpeg_capabilities import chosen_encoder
 from ave.process_runner import log
 from ave.render.audio_track import build_audio_track
@@ -40,6 +42,8 @@ def render_storyboard(storyboard_arg, out_path=None):
         f"@ {job.fps}fps, encoder {chosen_encoder()}")
     run_events.emit("timeline", project=job.name, shots=len(shots), seconds=round(total, 2),
                     format=job.output_format, width=width, height=height, fps=job.fps, encoder=chosen_encoder())
+    needed, free = check_render_space(job.working_dir, total, job.codec)
+    run_events.emit("disk_check", needed_bytes=needed, free_bytes=free)
     with run_events.stage("text"):
         events = collect_text_events(job, shots, total)
     with run_events.stage("video", shots=len(shots)):

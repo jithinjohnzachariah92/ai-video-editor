@@ -125,3 +125,15 @@ textarea { width: 100%; resize: vertical; }
 .quick { display: flex; gap: 6px; padding: 8px 14px 0; flex-wrap: wrap; }
 .composer { display: flex; gap: 10px; padding: 10px 14px 14px; align-items: flex-end; }
 .composer-actions { display: flex; flex-direction: column; gap: 6px; }
+
+/* project families: long video + shorts */
+tr.child td:first-child { padding-left: 28px; }
+.tree { opacity: 0.4; margin-right: 6px; }
+.badge.short { background: #2a1f3d; color: #c7a8ff; margin-right: 6px; }
+.badge.story { background: #1f2f3d; color: #9fd0ff; margin-right: 6px; }
+.family, .proposals, .chapters { margin: 8px 0 12px; padding-left: 18px; }
+.proposals { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: 12px; }
+.proposals li { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.chapters li { margin: 2px 0; }
+.ask-agent { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+h3.small { margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }

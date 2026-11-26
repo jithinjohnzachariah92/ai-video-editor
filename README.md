@@ -61,12 +61,18 @@ in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 ## Creator studio (web app, in progress)
 A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start-agent` starts it for you.
 
-- **Projects page:** every project with its last render, live run status and working-file size;
-  create a project; clear or archive a project's working files.
+- **Projects page:** every project with its last render, live run status and working-file size, shorts
+  grouped under the long video they came from, free disk space; create a project (optionally with a first
+  brief for the agent); clear or archive a project's working files.
 - **Project page:** chat with the agent and watch each step it takes (commands, file edits, results);
   **Allow / Deny** cards when it wants to do something that isn't pre-approved; **Stop**; quick replies such
   as *Approve storyboard*; live render progress shot by shot; the latest video, its frame check and the
   storyboard; storage actions.
+- **Long videos and shorts:** a long video's chapters (YouTube timestamps, also written to
+  `export/<name>.chapters.txt`); for route videos, **Propose route shorts** asks the agent for ranked
+  ~30 s reels and 45-60 s stories on different parts of the route, and each proposal has a button to ask
+  the agent to make it. Shorts are their own vertical projects, linked to the long video.
+- Renders refuse to start when the disk can't hold them.
 - The agent is the same one as in the terminal (it reads `CLAUDE.md`), runs on your Claude subscription,
   and refuses to continue if a run would bill API credits. Reads, searches and `bin/ave` commands run
   without asking; everything else asks first.

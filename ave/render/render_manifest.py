@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import ave
 from ave.ffmpeg_capabilities import chosen_encoder
 from ave.process_runner import short_hash
+from ave.render.chapters import build_chapters
 from ave.workspace_paths import REPO_ROOT
 
 HOOK_WINDOW_SECONDS = 1.5
@@ -32,6 +33,7 @@ def techniques(job, shots, total, text_events):
     audio = job.storyboard.get("audio") or {}
     return {
         "format": job.output_format,
+        "kind": job.storyboard.get("kind", "short" if job.storyboard.get("parent") else "video"),
         "duration_s": round(total, 2),
         "shot_count": len(shots),
         "avg_shot_s": round(total / count, 2),
@@ -48,7 +50,13 @@ def techniques(job, shots, total, text_events):
         "keyframed_shots": sum(1 for s in shots if s.spec.get("keyframes")),
         "fit_shots": sum(1 for s in shots if s.spec.get("fit") == "fit"),
         "text_items": len([e for e in text_events if e[2] != "caption"]),
+        "chapters": len(chapters(job, shots, total)),
     }
+
+
+def chapters(job, shots, total):
+    """YouTube chapters for this render (see ave/render/chapters.py)."""
+    return build_chapters(job.storyboard, [s.start for s in shots], total)
 
 
 def write_manifest(job, shots, total, text_events, out_path, run_id, render_seconds, check_summary=None):
@@ -63,7 +71,9 @@ def write_manifest(job, shots, total, text_events, out_path, run_id, render_seco
                    "encoder": chosen_encoder(), "seconds": round(render_seconds, 1)},
         "storyboard_hash": short_hash(storyboard_on_disk),
         "style": {"name": job.style.get("name"), "hash": short_hash(job.style)},
+        "parent": job.storyboard.get("parent"),
         "techniques": techniques(job, shots, total, text_events),
+        "chapters": chapters(job, shots, total),
         "shots": [{"index": s.index, "clip": s.info["name"], "in": s.source_in, "length": round(s.length, 3),
                    "speed": s.speed, "route": s.spec.get("route"), "stabilize": s.spec.get("stabilize"),
                    "text": [t.get("text") for t in s.spec.get("text") or []]} for s in shots],
