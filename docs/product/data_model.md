@@ -20,7 +20,7 @@ erDiagram
     INSIGHT }o--o{ VIDEO : "based on"
     APPROVAL }o--|| PROJECT : "gate in"
 
-    PROJECT { int id string name string brief string status datetime created datetime archived }
+    PROJECT { int id string name string kind string brief string status datetime created datetime archived }
     STORYBOARD_VERSION { int id int project_id int version json storyboard string status }
     AGENT_SESSION { int id int project_id string sdk_session_id datetime started }
     VIDEO { int id int project_id int parent_id string kind string format float duration }
@@ -37,6 +37,11 @@ erDiagram
 ```
 
 ## Storage
+- `projects.kind` is `project` (a video project) or `space` (a conversation with no project, such as the
+  Ideas space `_ideas`). Anything about videos filters on `kind = 'project'`.
+- Links between projects live in the storyboards (the files are the source of truth): a short's
+  `parent` and `short.proposal`, a project's originating `idea`. The studio reads them; it never
+  infers links from project names.
 Disk use is measured from the filesystem when the storage screen opens (not stored), so it is never
 stale. `PROJECT.status` is `active` or `archived`; archiving clears `_working/<project>/` and keeps
 the storyboard and exports.

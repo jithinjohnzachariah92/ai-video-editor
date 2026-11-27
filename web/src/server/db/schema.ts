@@ -10,10 +10,15 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`);
 
+/**
+ * Everything an agent conversation can belong to: a video project, or a space without one (the
+ * Ideas space). Queries about videos filter on kind = "project".
+ */
 export const projects = sqliteTable("projects", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   /** Folder name in projects/ and _working/. */
   name: text("name").notNull().unique(),
+  kind: text("kind", { enum: ["project", "space"] }).notNull().default("project"),
   brief: text("brief"),
   status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
   createdAt: createdAt(),

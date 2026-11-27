@@ -15,8 +15,13 @@ from their footage, then decide. You suggest; they choose (or bring their own pl
    promote them. Each idea must be grounded in the footage: `evidence` lists what you saw (clip counts,
    places, light, talking or not, standout moments), not generic advice. Prefer different angles
    (route guide, vlog, food, best-of, how-to) over variations of one.
-3. Save them: `bin/ave ideas --json '{"vision": "...", "ideas": [...]}'` (format in
-   `ave/ideas/idea_list.py`; avoid single quotes inside the JSON, use ’). The studio shows them as cards.
+3. Save them by passing the JSON on stdin with a quoted heredoc (any text is safe inside it):
+   ```
+   bin/ave ideas --file - <<'IDEAS'
+   {"vision": "...", "ideas": [...]}
+   IDEAS
+   ```
+   Format in `ave/ideas/idea_list.py`. The studio shows them as cards.
 4. In the chat, summarise them in a numbered list with your recommendation and why. Then **stop and wait**:
    the user starts one with its card's button, asks for changes, or writes their own plan.
 

@@ -1,9 +1,15 @@
-"""`ave ideas --file ideas.json` or `ave ideas --json '<json>'` - save video ideas for the studio.
+"""`ave ideas --file -` (JSON on stdin), `--file ideas.json` or `--json '<json>'` - save video ideas.
+
+The agent passes the JSON on stdin with a quoted heredoc, so titles can contain any character:
+    bin/ave ideas --file - <<'IDEAS'
+    {"ideas": [...]}
+    IDEAS
 
 Validates the ideas (see ave/ideas/idea_list.py for the format) and writes projects/_ideas/ideas.json,
 which the studio shows as cards the creator can start. Nothing else is created.
 """
 import json
+import sys
 from pathlib import Path
 
 from ave import run_events
@@ -17,12 +23,17 @@ def add_parser(subparsers):
     p = subparsers.add_parser("ideas", help=HELP)
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument("--json", help="the ideas as JSON text")
-    source.add_argument("--file", help="a JSON file with the ideas")
+    source.add_argument("--file", help="a JSON file with the ideas, or - for stdin")
     p.set_defaults(run=run_command)
 
 
 def run_command(args):
-    text = args.json if args.json is not None else Path(args.file).expanduser().read_text()
+    if args.json is not None:
+        text = args.json
+    elif args.file == "-":
+        text = sys.stdin.read()
+    else:
+        text = Path(args.file).expanduser().read_text()
     try:
         payload = json.loads(text)
     except json.JSONDecodeError as error:

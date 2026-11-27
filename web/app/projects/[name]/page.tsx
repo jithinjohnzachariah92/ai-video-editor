@@ -50,7 +50,7 @@ const makeMessage = (name: string, proposal: ShortProposal) =>
   "rewrite the hook, set crop_x per scene for the vertical frame, show me the storyboard, then render once I approve.";
 
 const ShortsCard = ({ project, shorts, proposals }: { project: ProjectOverview; shorts: ProjectOverview[]; proposals: ShortProposal[] }) => {
-  const made = new Set(shorts.map((s) => s.name));
+  const madeFrom = new Map(shorts.filter((s) => s.shortProposal).map((s) => [s.shortProposal, s]));
   return (
     <div className="card">
       <h2>Shorts <span className="muted small">{shorts.length} made</span></h2>
@@ -77,8 +77,8 @@ const ShortsCard = ({ project, shorts, proposals }: { project: ProjectOverview; 
                   <strong>{p.title}</strong>
                 </div>
                 <div className="muted small">{p.reason}</div>
-                {made.has(`${project.name}__${p.id}`)
-                  ? <span className="badge ok">made</span>
+                {madeFrom.has(p.id)
+                  ? <Link className="badge ok" href={`/projects/${encodeURIComponent(madeFrom.get(p.id)!.name)}`}>made: open</Link>
                   : <AskAgentButton project={project.name} label="Ask the agent to make this" message={makeMessage(project.name, p)} />}
               </li>
             ))}

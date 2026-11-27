@@ -43,6 +43,10 @@ export interface ProjectOverview {
   /** The long video this short was cut from (storyboard "parent"), or null. */
   parent: string | null;
   kind: "video" | "short";
+  /** For a short: the proposal it was made from (storyboard "short.proposal"), or null. */
+  shortProposal: string | null;
+  /** The suggested idea this project was started from (storyboard "idea"), or null. */
+  idea: string | null;
   /** The storyboard has a route ("legs"), so `ave propose-shorts` works on it. */
   hasRoute: boolean;
   shotCount: number;
@@ -112,6 +116,8 @@ export const loadProject = async (name: string): Promise<ProjectOverview | null>
     parent: typeof sb.parent === "string" ? sb.parent : null,
     kind: sb.kind === "short" || typeof sb.parent === "string" ? "short" : "video",
     hasRoute: Array.isArray(sb.legs) && sb.legs.length > 0,
+    shortProposal: isRecord(sb.short) && typeof sb.short.proposal === "string" ? sb.short.proposal : null,
+    idea: typeof sb.idea === "string" ? sb.idea : null,
     shotCount: Array.isArray(sb.shots) ? sb.shots.length : 0,
     renders: manifestFiles.length,
     lastRender,

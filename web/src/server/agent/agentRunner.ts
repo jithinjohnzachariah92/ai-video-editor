@@ -15,7 +15,7 @@ import { agentEnv, PRE_APPROVED_COMMANDS, READ_ONLY_TOOLS, studioContext } from 
 import { requestApproval } from "@/server/agent/approvals";
 import { appendConversation } from "@/server/agent/conversationLog";
 import { publish } from "@/server/agent/eventBus";
-import { ensureProject, latestSessionId, recordSession } from "@/server/agent/sessionStore";
+import { ensureConversationOwner, latestSessionId, recordSession } from "@/server/agent/sessionStore";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { mediaHome, repoRoot } from "@/server/workspace/paths";
 import { simulatedQuery } from "@/server/agent/simulatedAgent";
@@ -87,7 +87,7 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     publish(project, { at: now(), kind: "status", busy: true });
     try {
       const db = deps.getDb();
-      ensureProject(db, project);
+      ensureConversationOwner(db, project);
       const resume = latestSessionId(db, project);
       for await (const message of deps.queryFn({ prompt: text, options: optionsFor(project, controller, resume) })) {
         if (message.type === "system" && message.subtype === "init") {

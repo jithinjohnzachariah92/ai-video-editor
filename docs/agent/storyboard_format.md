@@ -31,6 +31,8 @@
   (`shot` = 0-based index where the chapter starts). Without it, every route shot that arrives somewhere
   starts a chapter named after the place. YouTube needs the first at 0:00, at least 3, each ≥ 10 s; shorter
   ones are merged. Code: `ave/render/chapters.py`.
+- **Origin:** `"idea": "<id>"` = the suggested idea this project was started from (written by
+  `ave new --idea`); keep it.
 - **Shorts:** `"parent": "<long video project>"`, `"kind": "short"` and `"short": {...}` link a short to the
   long video it was cut from. `ave make-short` writes these; keep them when editing. See
   `docs/agent/shorts_from_long_videos.md`.

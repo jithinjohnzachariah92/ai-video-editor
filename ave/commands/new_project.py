@@ -1,4 +1,8 @@
-"""`ave new <name> [--format vertical|landscape|square]` - create projects/<name>/storyboard.json."""
+"""`ave new <name> [--format vertical|landscape|square] [--idea <id>]` - create projects/<name>/storyboard.json.
+
+`--idea` records which suggested idea (projects/_ideas/ideas.json) the project was started from, so the
+studio links the two whatever the project is called.
+"""
 import json
 
 from ave.process_runner import log
@@ -30,6 +34,7 @@ def add_parser(subparsers):
     p.add_argument("name")
     p.add_argument("--format", default="vertical", choices=list(OUTPUT_SIZES))
     p.add_argument("--force", action="store_true", help="overwrite an existing storyboard")
+    p.add_argument("--idea", help="id of the suggested idea this project starts from")
     p.set_defaults(run=run_command)
 
 
@@ -41,5 +46,7 @@ def run_command(args):
         raise SystemExit(f"exists: {path} (use --force)")
     storyboard = dict(STORYBOARD_TEMPLATE, name=args.name, format=args.format,
                       style="default_reel" if args.format == "vertical" else "default_youtube")
+    if args.idea:
+        storyboard["idea"] = args.idea
     path.write_text(json.dumps(storyboard, indent=1))
     log(str(path))

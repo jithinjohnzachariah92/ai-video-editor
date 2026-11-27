@@ -23,6 +23,11 @@ export const assertProjectName = (name: string): string => {
  */
 export const IDEAS_SPACE = "_ideas";
 
+/** Conversations that belong to no project. */
+export const SPACES: ReadonlySet<string> = new Set([IDEAS_SPACE]);
+
+export const conversationKind = (name: string): "project" | "space" => (SPACES.has(name) ? "space" : "project");
+
 /** A project name, or the Ideas space: anything that can hold an agent conversation. */
 export const assertConversationName = (name: string): string =>
-  name === IDEAS_SPACE ? name : assertProjectName(name);
+  SPACES.has(name) ? name : assertProjectName(name);

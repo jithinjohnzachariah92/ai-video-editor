@@ -26,7 +26,7 @@ const IDEAS_REPLIES = [
 /** What could the raw footage become? The agent suggests, the creator chooses or brings their own plan. */
 const IdeasPage = async () => {
   const [folders, ideaSet, projects] = await Promise.all([listFootageFolders(), loadIdeas(), listProjects()]);
-  const existing = new Set(projects.map((p) => p.name));
+  const startedAs = new Map(projects.filter((p) => p.idea).map((p) => [p.idea, p.name]));
 
   return (
     <div className="project">
@@ -47,7 +47,7 @@ const IdeasPage = async () => {
               <p className="muted">No suggestions yet. Choose footage above and click <em>Suggest videos</em>.</p>
             ) : (
               <ul className="ideas">
-                {ideaSet.ideas.map((idea) => <IdeaCard key={idea.id} idea={idea} exists={existing.has(idea.id)} />)}
+                {ideaSet.ideas.map((idea) => <IdeaCard key={idea.id} idea={idea} startedAs={startedAs.get(idea.id) ?? null} />)}
               </ul>
             )}
           </div>

@@ -48,3 +48,30 @@ class IdeaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CommandTests(unittest.TestCase):
+    def test_ideas_from_stdin_keep_any_text(self):
+        import io
+        from types import SimpleNamespace
+        from unittest import mock
+        from ave.commands import save_ideas as command
+        with tempfile.TemporaryDirectory() as d:
+            raw, out = Path(d) / "raw footage", Path(d) / "projects" / "_ideas"
+            (raw / "lights").mkdir(parents=True)
+            payload = json.dumps({"ideas": [idea(title="Mum's \"best\" day", pitch="It's cosy; $HOME `x`")]})
+            with mock.patch("sys.stdin", io.StringIO(payload)), \
+                    mock.patch.object(command, "save_ideas", lambda p: save_ideas(p, out, raw)):
+                command.run_command(SimpleNamespace(json=None, file="-"))
+            saved = json.loads((out / "ideas.json").read_text())["ideas"][0]
+            self.assertEqual((saved["title"], saved["pitch"]), ("Mum's \"best\" day", "It's cosy; $HOME `x`"))
+
+    def test_new_project_records_its_idea(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from ave.commands import new_project
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(new_project, "PROJECTS", Path(d)):
+            new_project.run_command(SimpleNamespace(name="mums_day", format="landscape", force=False, idea="lights_route"))
+            new_project.run_command(SimpleNamespace(name="plain", format="vertical", force=False, idea=None))
+            self.assertEqual(json.loads((Path(d) / "mums_day" / "storyboard.json").read_text())["idea"], "lights_route")
+            self.assertNotIn("idea", json.loads((Path(d) / "plain" / "storyboard.json").read_text()))

@@ -16,11 +16,13 @@ export type VideoFormat = (typeof FORMATS)[number];
 
 export class ProjectExists extends Error {}
 
-export const createProject = async (name: string, format: VideoFormat): Promise<void> => {
+/** `idea`: id of the suggested idea it starts from (recorded in the storyboard, see `ave new --idea`). */
+export const createProject = async (name: string, format: VideoFormat, idea?: string): Promise<void> => {
   assertProjectName(name);
   if (!FORMATS.includes(format)) throw new Error(`format must be one of ${FORMATS.join(", ")}`);
+  if (idea !== undefined) assertProjectName(idea); // idea ids follow the project-name rules
   try {
-    await run(join(repoRoot(), "bin", "ave"), ["new", name, "--format", format], {
+    await run(join(repoRoot(), "bin", "ave"), ["new", name, "--format", format, ...(idea ? ["--idea", idea] : [])], {
       cwd: repoRoot(),
       env: { ...process.env, AVE_HOME: mediaHome() },
       timeout: 30_000,

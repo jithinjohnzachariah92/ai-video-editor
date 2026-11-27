@@ -14,7 +14,8 @@ const postJson = async (url: string, body: unknown) => {
 const length = (seconds: number) => (seconds >= 90 ? `~${Math.round(seconds / 60)} min` : `~${Math.round(seconds)} s`);
 
 /** One suggested video. Starting it creates the project and gives the agent the idea's brief. */
-export const IdeaCard = ({ idea, exists }: { idea: VideoIdea; exists: boolean }) => {
+/** `startedAs`: the project already started from this idea (linked by its recorded origin), if any. */
+export const IdeaCard = ({ idea, startedAs }: { idea: VideoIdea; startedAs: string | null }) => {
   const router = useRouter();
   const [name, setName] = useState(idea.id);
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,7 @@ export const IdeaCard = ({ idea, exists }: { idea: VideoIdea; exists: boolean })
     setBusy(true);
     setError(null);
     try {
-      await postJson("/api/projects", { name: project, format: idea.format });
+      await postJson("/api/projects", { name: project, format: idea.format, idea: idea.id });
       await postJson(`/api/projects/${encodeURIComponent(project)}/messages`, { text: ideaBrief(idea) });
       router.push(`/projects/${encodeURIComponent(project)}`);
     } catch (e) {
@@ -47,8 +48,8 @@ export const IdeaCard = ({ idea, exists }: { idea: VideoIdea; exists: boolean })
         {idea.shorts.length > 0 && <p className="muted small">Shorts to spin off: {idea.shorts.join(" · ")}</p>}
         <p className="muted small">Brief the agent gets: {idea.brief}</p>
       </details>
-      {exists ? (
-        <a className="badge ok" href={`/projects/${encodeURIComponent(idea.id)}`}>started: open project</a>
+      {startedAs ? (
+        <a className="badge ok" href={`/projects/${encodeURIComponent(startedAs)}`}>started as {startedAs}: open</a>
       ) : (
         <div className="new-project-row">
           <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Project name" />
