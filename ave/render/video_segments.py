@@ -5,8 +5,11 @@ A segment is written to a temp name and renamed when complete, so an interrupted
 never leaves a broken file in the cache. Shots with "stabilize" get a cached shake analysis first.
 """
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 from ave import run_events
+from ave.disk_space import check_render_space
 from ave.ffmpeg_capabilities import ffmpeg_has, video_encoder_args
 from ave.process_runner import log, remove_file, run, short_hash
 from ave.style_sheets import deep_merge
@@ -64,14 +67,28 @@ def segment_filtergraph(job, shot, shot_count, dip_seconds, transforms_name=None
     return graph
 
 
-def render_video_segments(job, shots, text_events):
+@dataclass
+class SegmentPlan:
+    """One shot's 4K segment: how to encode it and where it lands (cached when `out` exists)."""
+    shot: object
+    graph: str
+    out: Path
+
+    @property
+    def cached(self):
+        return self.out.exists()
+
+
+def plan_segments(job, shots, text_events):
+    """Every shot's segment, with its cache key computed up front, so the caller knows what is new.
+    Runs stabilisation analysis (cached, small) because its result is part of the picture."""
     job.segments_dir.mkdir(parents=True, exist_ok=True)
     transitions = job.style.get("transitions", {})
     dip = float(transitions.get("dip_sec", 0.12)) if transitions.get("type") == "dip" else 0.0
     header = ass_header(job.style, job.output_format)
     fonts_dir = str(FONTS).replace("'", "")
     encoder_args = video_encoder_args(job.codec)
-    paths, transforms_used = [], set()
+    plans, transforms_used = [], set()
     for shot in shots:
         transforms_name = _shake_analysis(job, shot)
         if transforms_name:
@@ -84,27 +101,38 @@ def render_video_segments(job, shots, text_events):
             graph += f",subtitles=filename={ass_name}:fontsdir='{fonts_dir}'"
         cache_key = short_hash([graph, ass_path.read_text() if has_text else "", shot.source_in,
                                 shot.frames, shot.info["path"], encoder_args])
-        out = job.segments_dir / f"{shot.index:03d}_{cache_key}.mp4"
-        paths.append(out)
+        plans.append(SegmentPlan(shot, graph, job.segments_dir / f"{shot.index:03d}_{cache_key}.mp4"))
+    for old in job.segments_dir.glob("stab_*.trf"):
+        if old.name not in transforms_used:
+            remove_file(old)
+    return plans
+
+
+def render_video_segments(job, shots, text_events):
+    plans = plan_segments(job, shots, text_events)
+    new_seconds = sum(p.shot.length for p in plans if not p.cached)
+    needed, free = check_render_space(job.working_dir, new_seconds, sum(p.shot.length for p in plans), job.codec)
+    run_events.emit("disk_check", needed_bytes=needed, free_bytes=free, new_seconds=round(new_seconds, 2),
+                    cached_shots=sum(1 for p in plans if p.cached))
+    encoder_args = video_encoder_args(job.codec)
+    for plan in plans:
+        shot = plan.shot
         label = f"[{shot.index + 1}/{len(shots)}] {shot.info['name']}"
         shot_event = {"index": shot.index, "total": len(shots), "clip": shot.info["name"],
                       "length": round(shot.length, 3)}
-        if out.exists():
+        if plan.cached:
             log(f"{label} cached")
             run_events.emit("shot_finished", **shot_event, cached=True, seconds=0)
             continue
         log(f"{label} in={shot.source_in} {shot.length:.2f}s")
         run_events.emit("shot_started", **shot_event, source_in=shot.source_in)
         shot_started = time.time()
-        tmp = out.with_suffix(".tmp.mp4")
-        run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot) + ["-vf", graph, "-frames:v", str(shot.frames), "-an", "-map_metadata", "-1"]
-            + encoder_args + ["-r", str(job.fps), tmp.name], cwd=job.segments_dir)
-        tmp.rename(out)
+        tmp = plan.out.with_suffix(".tmp.mp4")
+        run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot) + ["-vf", plan.graph, "-frames:v", str(shot.frames),
+             "-an", "-map_metadata", "-1"] + encoder_args + ["-r", str(job.fps), tmp.name], cwd=job.segments_dir)
+        tmp.rename(plan.out)
         run_events.emit("shot_finished", **shot_event, cached=False, seconds=round(time.time() - shot_started, 2))
-    for old in job.segments_dir.glob("stab_*.trf"):
-        if old.name not in transforms_used:
-            remove_file(old)
-    return paths
+    return [p.out for p in plans]
 
 
 def _source_input_args(shot):

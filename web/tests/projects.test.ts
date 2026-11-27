@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { formatBytes, listProjects } from "@/server/workspace/projects";
+import { formatBytes, freeDiskBytes, groupFamilies, listProjects, loadShortProposals } from "@/server/workspace/projects";
 
 const write = (file: string, data: string | Buffer) => {
   mkdirSync(join(file, ".."), { recursive: true });
@@ -34,6 +34,53 @@ describe("listProjects", () => {
       lastRender: { resolution: "2160x3840", is4k: true, durationSeconds: 30.5 },
       lastRun: null,
     });
+  });
+});
+
+describe("project families", () => {
+  let home: string;
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), "media-"));
+    process.env.AVE_HOME = home;
+    write(join(home, "projects/lights/storyboard.json"), JSON.stringify({ format: "landscape", legs: [{ from: "a", to: "b" }], shots: [] }));
+    write(join(home, "projects/lights/renders/r1.manifest.json"), JSON.stringify({
+      run_id: "r1", rendered_at: "2026-11-26T10:00:00Z", output: {},
+      chapters: [{ start: 0, title: "Intro" }, { start: 42.5, title: "Bankside" }],
+    }));
+    write(join(home, "projects/lights/shorts_proposals.json"), JSON.stringify({ parent: "lights", proposals: [
+      { id: "reel_b", kind: "reel", legs: [0], title: "A → B", target_seconds: 29.2, reason: "4 scenes" },
+      { kind: "story", title: "no id, skipped" },
+    ] }));
+    write(join(home, "projects/lights__reel_b/storyboard.json"), JSON.stringify({ format: "vertical", parent: "lights", kind: "short", short: { proposal: "reel_b" }, shots: [] }));
+    write(join(home, "projects/mums_day/storyboard.json"), JSON.stringify({ format: "landscape", idea: "lights_route", shots: [] }));
+    write(join(home, "projects/orphan_short/storyboard.json"), JSON.stringify({ format: "vertical", parent: "deleted_video", shots: [] }));
+    write(join(home, "projects/other/storyboard.json"), JSON.stringify({ format: "vertical", shots: [] }));
+  });
+
+  it("reads parent, kind, route and chapters", async () => {
+    const byName = new Map((await listProjects()).map((p) => [p.name, p]));
+    expect(byName.get("lights")).toMatchObject({ kind: "video", parent: null, hasRoute: true,
+      lastRender: { chapters: [{ start: 0, title: "Intro" }, { start: 42.5, title: "Bankside" }] } });
+    expect(byName.get("lights__reel_b")).toMatchObject({ kind: "short", parent: "lights", hasRoute: false, shortProposal: "reel_b" });
+    expect(byName.get("mums_day")).toMatchObject({ kind: "video", idea: "lights_route", shortProposal: null });
+  });
+
+  it("puts shorts under their long video and keeps orphans visible", async () => {
+    const rows = groupFamilies(await listProjects()).map(({ project, depth }) => `${depth}:${project.name}`);
+    expect(rows.indexOf("1:lights__reel_b")).toBe(rows.indexOf("0:lights") + 1);
+    expect(rows).toContain("0:orphan_short");
+    expect(rows).toHaveLength(5);
+  });
+
+  it("loads valid short proposals", async () => {
+    expect(await loadShortProposals("lights")).toEqual([
+      { id: "reel_b", kind: "reel", legs: [0], title: "A → B", targetSeconds: 29.2, reason: "4 scenes" },
+    ]);
+    expect(await loadShortProposals("other")).toEqual([]);
+  });
+
+  it("reports free disk space", async () => {
+    expect(await freeDiskBytes()).toBeGreaterThan(0);
   });
 });
 

@@ -1,4 +1,5 @@
-"""Run the render stages in order: storyboard -> route maps -> timeline -> text -> video -> audio -> export.
+"""Run the render stages in order: storyboard -> route maps -> timeline -> text -> video (plan segments,
+disk check, encode new ones) -> audio -> export.
 
 Each stage reports stage_started / stage_finished events (see ave/run_events.py) so a UI can follow it.
 """

@@ -4,13 +4,14 @@ audio.mode:
   original  each shot's own sound
   ambient   each shot's own sound with speech replaced by ambience (ASMR, no conversation)
   music     only the music file
-  mix       shot sound + music underneath (music_db)
+  mix       shot sound + music underneath (music_db); a shot with "music": false has no bed under it
   none      silence
 """
 from pathlib import Path
 
 from ave.audio.audio_io import decode_audio, write_raw_float32
 from ave.audio.loudness import normalise_to_aac
+from ave.audio.music_envelope import MUSIC_SHOT_FADE_SECONDS, music_envelope
 from ave.audio.speech_detection import speech_intervals
 from ave.audio.speech_replacement import replace_speech_with_ambience
 from ave.process_runner import remove_file
@@ -78,7 +79,10 @@ def build_audio_track(job, shots, total_length):
     if mode in ("music", "mix") and settings.get("music"):
         bed = _music_bed(job, settings, style_audio, total_samples)
         if bed is not None:
-            mix += bed
+            spans = [(int(round(s.start * SR)), int(round((s.start + s.length) * SR)), s.spec.get("music", True))
+                     for s in shots]
+            envelope = music_envelope(spans, total_samples, int(MUSIC_SHOT_FADE_SECONDS * SR))
+            mix += bed if envelope is None else bed * envelope[:, None]
 
     job.cache_dir.mkdir(parents=True, exist_ok=True)
     raw = write_raw_float32(mix, job.cache_dir / "mix.f32")

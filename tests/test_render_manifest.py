@@ -5,7 +5,7 @@ from ave.render.render_manifest import techniques
 
 
 def shot(spec=None, speed=1.0):
-    return SimpleNamespace(spec=spec or {}, speed=speed)
+    return SimpleNamespace(spec=spec or {}, speed=speed, start=0.0)
 
 
 class TechniquesTest(unittest.TestCase):

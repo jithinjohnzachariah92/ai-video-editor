@@ -10,11 +10,15 @@
 import { query as sdkQuery, type CanUseTool, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { now, isSubscriptionCredential, summarizeToolInput, toUiEvents, type AgentUiEvent } from "@/server/agent/agentEvents";
+import { logAgentEvent } from "@/server/agent/agentLog";
 import { agentEnv, PRE_APPROVED_COMMANDS, READ_ONLY_TOOLS, studioContext } from "@/server/agent/agentEnvironment";
 import { requestApproval } from "@/server/agent/approvals";
 import { appendConversation } from "@/server/agent/conversationLog";
 import { publish } from "@/server/agent/eventBus";
-import { ensureProject, latestSessionId, recordSession } from "@/server/agent/sessionStore";
+import { createActivityTracker } from "@/server/agent/agentActivity";
+import { latestSessionId, recordSession } from "@/server/agent/sessionStore";
+import { finishTurn, setTurnSession, startTurn } from "@/server/agent/turnStore";
+import { logger } from "@/server/logging/logger";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { mediaHome, repoRoot } from "@/server/workspace/paths";
 import { simulatedQuery } from "@/server/agent/simulatedAgent";
@@ -26,7 +30,28 @@ export interface RunnerDeps {
   getDb: () => StudioDb;
   repoRoot: () => string;
   mediaHome: () => string;
+  /** Waits before each retry of a dropped connection (tests pass short ones). */
+  retryDelaysMs?: number[];
 }
+
+export const RETRY_DELAYS_MS = [5_000, 20_000, 60_000];
+
+/** Errors that mean the connection dropped (sleep, Wi-Fi change, a busy API), not a real failure. */
+export const isTransientError = (message: string): boolean =>
+  /ECONNRESET|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EPIPE|socket hang up|fetch failed|network|connection (error|closed|reset|lost)|overloaded|\b(502|503|504|529)\b|timed out/i
+    .test(message);
+
+const CONTINUE_AFTER_DROP =
+  "The connection dropped while you were working (the computer may have slept). Continue where you left off; " +
+  "don't redo steps that already finished.";
+
+const abortableSleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+  const timer = setTimeout(resolve, ms);
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    reject(new Error("aborted"));
+  }, { once: true });
+});
 
 export class AgentBusyError extends Error {
   constructor(project: string) {
@@ -43,9 +68,14 @@ export const NOT_ON_SUBSCRIPTION =
 export const createAgentRunner = (deps: RunnerDeps) => {
   const active = new Map<string, AbortController>();
 
+  const retryDelays = deps.retryDelaysMs ?? RETRY_DELAYS_MS;
+  const activity = createActivityTracker((key, current) => publish(key, { at: now(), kind: "activity", activity: current }));
+
   const emit = (project: string, event: AgentUiEvent) => {
     appendConversation(project, event);
     publish(project, event);
+    logAgentEvent(project, event);
+    activity.observe(project, event);
   };
 
   const permissionPrompt = (project: string): CanUseTool => async (toolName, input, options) => {
@@ -76,35 +106,75 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     abortController: controller,
   });
 
-  /** Run one turn. Resolves when the turn ends (finished, failed or stopped); never rejects. */
-  const sendMessage = async (project: string, text: string): Promise<void> => {
+  /** One SDK query; resolves with how the turn ended. Throws on SDK/process errors (see retry above). */
+  const runQuery = async (project: string, prompt: string, controller: AbortController, turnId: number):
+    Promise<{ status: "done" | "failed"; error?: string }> => {
+    const db = deps.getDb();
+    const resume = latestSessionId(db, project);
+    let outcome: { status: "done" | "failed"; error?: string } = { status: "done" };
+    for await (const message of deps.queryFn({ prompt, options: optionsFor(project, controller, resume) })) {
+      if (message.type === "system" && message.subtype === "init") {
+        if (!isSubscriptionCredential(message.apiKeySource)) {
+          emit(project, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
+          controller.abort();
+          return { status: "failed", error: "not on the Claude subscription" };
+        }
+        recordSession(db, project, message.session_id);
+        setTurnSession(db, turnId, message.session_id);
+      }
+      for (const event of toUiEvents(message)) {
+        if (event.kind === "turn_done" && !event.ok) outcome = { status: "failed", error: event.error };
+        emit(project, event);
+      }
+    }
+    return outcome;
+  };
+
+  /**
+   * Run one turn. Resolves when it ends (finished, failed or stopped); never rejects.
+   * The turn is recorded (agent_turns), so if the studio dies mid-turn the next start marks it
+   * interrupted and the page offers Resume. Errors that look like a dropped connection (the Mac slept,
+   * Wi-Fi changed) are retried a few times by resuming the same session.
+   */
+  const sendMessage = async (project: string, text: string, opts: { source?: "studio" } = {}): Promise<void> => {
     if (active.has(project)) throw new AgentBusyError(project);
     const controller = new AbortController();
     active.set(project, controller);
-    emit(project, { at: now(), kind: "user", text });
+    emit(project, { at: now(), kind: "user", text, ...(opts.source ? { source: opts.source } : {}) });
     publish(project, { at: now(), kind: "status", busy: true });
+    const db = deps.getDb();
+    const turnId = startTurn(db, project, text, opts.source ?? "user");
+    let ending: { status: "done" | "failed" | "stopped"; error?: string } = { status: "done" };
     try {
-      const db = deps.getDb();
-      ensureProject(db, project);
-      const resume = latestSessionId(db, project);
-      for await (const message of deps.queryFn({ prompt: text, options: optionsFor(project, controller, resume) })) {
-        if (message.type === "system" && message.subtype === "init") {
-          if (!isSubscriptionCredential(message.apiKeySource)) {
-            emit(project, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
-            controller.abort();
-            break;
+      let prompt = text;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          ending = await runQuery(project, prompt, controller, turnId);
+          break;
+        } catch (error) {
+          const message = (error as Error).message ?? String(error);
+          const delay = retryDelays[attempt];
+          if (controller.signal.aborted || delay === undefined || !isTransientError(message) || !latestSessionId(db, project)) {
+            throw error;
           }
-          recordSession(db, project, message.session_id);
+          logger.warn(`agent ${project}`, `connection problem, retrying in ${delay / 1000} s`, error);
+          activity.set(project, { phase: "retrying", label: `Connection lost; retrying in ${Math.round(delay / 1000)} s` });
+          await abortableSleep(delay, controller.signal);
+          prompt = CONTINUE_AFTER_DROP;
         }
-        for (const event of toUiEvents(message)) emit(project, event);
       }
     } catch (error) {
       if (controller.signal.aborted) {
         emit(project, { at: now(), kind: "turn_done", ok: false, seconds: 0, turns: 0, error: "Stopped." });
+        ending = { status: "stopped" };
       } else {
-        emit(project, { at: now(), kind: "error", message: `The agent hit an error: ${(error as Error).message}` });
+        const message = (error as Error).message ?? String(error);
+        emit(project, { at: now(), kind: "error", message: `The agent hit an error: ${message}` });
+        ending = { status: "failed", error: message };
       }
     } finally {
+      finishTurn(db, turnId, ending.status, ending.error);
+      activity.clear(project);
       active.delete(project);
       publish(project, { at: now(), kind: "status", busy: false });
     }
@@ -117,7 +187,13 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     return true;
   };
 
-  return { sendMessage, interrupt, isBusy: (project: string) => active.has(project) };
+  return {
+    sendMessage,
+    interrupt,
+    isBusy: (project: string) => active.has(project),
+    /** What the agent is doing now, with elapsed seconds computed here (server clock). */
+    activityOf: (project: string) => activity.snapshot(project),
+  };
 };
 
 export type AgentRunner = ReturnType<typeof createAgentRunner>;

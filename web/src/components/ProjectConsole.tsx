@@ -6,18 +6,36 @@
  * (re)connect the history is reloaded, so nothing is missed if the connection drops.
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
-import { summarizeRun, type RunEvent } from "@/lib/runSummary";
+import { ActivityBar, RunBar, type TimedActivity } from "@/components/LiveStatus";
+import type { RunSummary } from "@/lib/runSummary";
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
+
+interface QuickReply {
+  label: string;
+  text: string;
+  /** Put the text in the message box to finish, instead of sending it. */
+  fill?: boolean;
+}
 
 interface Props {
   project: string;
   initialEvents: AgentUiEvent[];
   initialBusy: boolean;
+  /** Shown before the first message. */
+  emptyHint?: ReactNode;
+  quickReplies?: QuickReply[];
 }
 
-const QUICK_REPLIES = [
+const PROJECT_HINT = (
+  <>
+    Tell the agent what to make, e.g. <em>“Make a 30-second vertical reel of the Bond Street lights from raw footage/lights,
+    ambient street sound, title hook in the first 1.5 s. Show me the storyboard first.”</em>
+  </>
+);
+
+const QUICK_REPLIES: QuickReply[] = [
   { label: "Approve storyboard", text: "Approved. Go ahead and render." },
   { label: "Show the storyboard", text: "Show me the current storyboard as a table." },
   { label: "What's next?", text: "What are you waiting for from me, and what's the next step?" },
@@ -77,10 +95,12 @@ const Approval = ({ event, resolved, onDecide }: {
   </div>
 );
 
-export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) => {
+export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint = PROJECT_HINT, quickReplies = QUICK_REPLIES }: Props) => {
   const router = useRouter();
   const [events, setEvents] = useState<AgentUiEvent[]>(initialEvents);
-  const [runEvents, setRunEvents] = useState<RunEvent[]>([]);
+  const [run, setRun] = useState<RunSummary | null>(null);
+  const [activity, setActivity] = useState<TimedActivity | null>(null);
+  const [interrupted, setInterrupted] = useState<{ startedAt: string; endedAt: string | null } | null>(null);
   const [busy, setBusy] = useState(initialBusy);
   const [connected, setConnected] = useState(false);
   const [draft, setDraft] = useState("");
@@ -90,10 +110,18 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
   const loadHistory = useCallback(async () => {
     const response = await fetch(api(project, "/history"), { cache: "no-store" });
     if (!response.ok) return;
-    const data = (await response.json()) as { events: AgentUiEvent[]; busy: boolean };
+    const data = (await response.json()) as {
+      events: AgentUiEvent[]; busy: boolean; interruptedTurn: { startedAt: string; endedAt: string | null } | null;
+    };
     setEvents(data.events);
     setBusy(data.busy);
+    setInterrupted(data.interruptedTurn);
   }, [project]);
+
+  // Server-rendered panels (storyboard, latest render, shorts, ideas) re-render when the server says
+  // the files behind them changed (`changed` events from the project watcher). useEffectEvent keeps
+  // the stream independent of the router, so a refresh never reconnects it.
+  const refreshPanels = useEffectEvent(() => router.refresh());
 
   useEffect(() => {
     const source = new EventSource(api(project, "/stream"));
@@ -106,18 +134,25 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
       const event = JSON.parse(message.data) as AgentUiEvent;
       if (event.kind === "status") {
         setBusy(event.busy);
-        if (!event.busy) router.refresh(); // new storyboard / render may exist
+        if (event.busy) setInterrupted(null);
         return;
       }
-      if (event.kind === "run_event") {
-        setRunEvents((previous) => (event.event.type === "run_started" ? [event.event] : [...previous, event.event]));
-        if (event.event.type === "run_finished") router.refresh();
+      if (event.kind === "activity") {
+        setActivity(event.activity ? { activity: event.activity, receivedAt: performance.now() } : null);
+        return;
+      }
+      if (event.kind === "run") {
+        setRun(event.summary);
+        return;
+      }
+      if (event.kind === "changed") {
+        refreshPanels();
         return;
       }
       setEvents((previous) => [...previous, event]);
     };
     return () => source.close();
-  }, [project, loadHistory, router]);
+  }, [project, loadHistory]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -135,7 +170,24 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
     return map;
   }, [events]);
 
-  const run = useMemo(() => summarizeRun(runEvents), [runEvents]);
+  const runAction = async (action: "stop" | "resume") => {
+    if (!run) return;
+    if (action === "stop" && !window.confirm("Stop the render? Finished shots stay cached; you can resume it later.")) return;
+    try {
+      await postJson(api(project, `/runs/${run.runId}/${action}`));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const resumeTurn = async () => {
+    try {
+      await postJson(api(project, "/resume"));
+      setInterrupted(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
 
   const send = async (text: string) => {
     const message = text.trim();
@@ -194,29 +246,39 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
         <button type="button" className="btn ghost small" onClick={() => void newConversation()} disabled={busy}>New conversation</button>
       </div>
 
-      {run && (
-        <div className={`runbar run-${run.status}`}>
-          <div className="runbar-text">
-            <strong>{run.command ?? "run"}</strong>{" "}
-            {run.status === "running" ? `running · ${run.currentStage ?? "…"}` : run.status === "ok" ? "finished" : `failed: ${run.error ?? ""}`}
-            {run.shotsTotal ? ` · ${run.shotsDone}/${run.shotsTotal} shots` : ""}
-          </div>
-          {run.shotsTotal ? <div className="progress"><div style={{ width: `${Math.round((run.shotsDone / run.shotsTotal) * 100)}%` }} /></div> : null}
+      {run && <RunBar run={run} onStop={() => void runAction("stop")} onResume={() => void runAction("resume")} />}
+      {interrupted && !busy && (
+        <div className="banner warn-banner">
+          The agent was cut off at {time(interrupted.endedAt ?? interrupted.startedAt)} before it finished (the studio stopped:
+          restart, logout or crash).
+          <button type="button" className="btn small primary" onClick={() => void resumeTurn()}>Resume</button>
         </div>
       )}
 
       <div className="feed">
         {events.length === 0 && (
-          <div className="empty">
-            Tell the agent what to make, e.g. <em>“Make a 30-second vertical reel of the Bond Street lights from raw footage/lights,
-            ambient street sound, title hook in the first 1.5 s. Show me the storyboard first.”</em>
-          </div>
+          <div className="empty">{emptyHint}</div>
         )}
         {events.map((event, index) => {
           const key = `${event.kind}-${index}`;
           switch (event.kind) {
             case "user":
-              return <div key={key} className="msg msg-user"><div className="msg-body">{event.text}</div><div className="msg-time">{time(event.at)}</div></div>;
+              return (
+                <div key={key} className={`msg msg-user ${event.source === "studio" ? "msg-studio" : ""}`}>
+                  {event.source === "studio" && <div className="msg-from">Studio, on your behalf</div>}
+                  <div className="msg-body">{event.text}</div><div className="msg-time">{time(event.at)}</div>
+                </div>
+              );
+            case "notice":
+              return (
+                <div key={key} className={`notice notice-${event.tone}`}>
+                  <span>{event.text}</span>
+                  {event.action && (
+                    <button type="button" className="btn small" disabled={busy} onClick={() => void send(event.action!.message)}>{event.action.label}</button>
+                  )}
+                  <span className="msg-time">{time(event.at)}</span>
+                </div>
+              );
             case "assistant_text":
               return <div key={key} className="msg msg-agent"><div className="msg-body">{event.text}</div></div>;
             case "tool_call":
@@ -238,9 +300,10 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy }: Props) =
 
       {error && <div className="banner error-banner">{error}</div>}
 
+      <ActivityBar current={activity} busy={busy} />
       <div className="quick">
-        {QUICK_REPLIES.map((q) => (
-          <button key={q.label} type="button" className="chip" disabled={busy} onClick={() => void send(q.text)}>{q.label}</button>
+        {quickReplies.map((q) => (
+          <button key={q.label} type="button" className="chip" disabled={busy} onClick={() => (q.fill ? setDraft(q.text) : void send(q.text))}>{q.label}</button>
         ))}
       </div>
       <form className="composer" onSubmit={onSubmit}>

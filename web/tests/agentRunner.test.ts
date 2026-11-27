@@ -52,7 +52,9 @@ describe("agent runner", () => {
       yield result();
     });
     await r.sendMessage(project, "make a reel");
-    expect(seen.map((e) => e.kind)).toEqual(["user", "status", "session", "assistant_text", "tool_call", "tool_result", "turn_done", "status"]);
+    expect(seen.map((e) => e.kind).filter((k) => k !== "activity"))
+      .toEqual(["user", "status", "session", "assistant_text", "tool_call", "tool_result", "turn_done", "status"]);
+    expect(seen.filter((e) => e.kind === "activity").at(-1)).toMatchObject({ activity: null }); // cleared at the end
     expect(seen.find((e) => e.kind === "tool_call")).toMatchObject({ summary: "bin/ave scan raw" });
     expect(latestSessionId(db, project)).toBe("sess-1");
     expect(readConversation(project).map((e) => e.kind)).toEqual(["user", "session", "assistant_text", "tool_call", "tool_result", "turn_done"]);

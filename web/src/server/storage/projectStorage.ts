@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 
 import type { StudioDb } from "@/server/db/client";
 import { projects } from "@/server/db/schema";
-import { ensureProject } from "@/server/agent/sessionStore";
+import { ensureConversationOwner } from "@/server/agent/sessionStore";
 import { assertProjectName } from "@/server/workspace/projectNames";
 import { projectWorkingDir } from "@/server/workspace/paths";
 import { folderSize } from "@/server/workspace/projects";
@@ -30,7 +30,7 @@ export const clearWorkingFiles = async (project: string): Promise<number> => {
 
 export const applyStorageAction = async (db: StudioDb, project: string, action: StorageAction): Promise<StorageResult> => {
   assertProjectName(project);
-  const id = ensureProject(db, project);
+  const id = ensureConversationOwner(db, project);
   if (action === "unarchive") {
     db.update(projects).set({ status: "active", archivedAt: null }).where(eq(projects.id, id)).run();
     return { action, freedBytes: 0 };
@@ -43,4 +43,5 @@ export const applyStorageAction = async (db: StudioDb, project: string, action: 
 };
 
 export const projectStatuses = (db: StudioDb): Map<string, "active" | "archived"> =>
-  new Map(db.select({ name: projects.name, status: projects.status }).from(projects).all().map((r) => [r.name, r.status]));
+  new Map(db.select({ name: projects.name, status: projects.status }).from(projects).where(eq(projects.kind, "project")).all()
+    .map((r) => [r.name, r.status]));

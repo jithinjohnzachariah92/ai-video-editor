@@ -10,10 +10,15 @@ import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from
 
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`);
 
+/**
+ * Everything an agent conversation can belong to: a video project, or a space without one (the
+ * Ideas space). Queries about videos filter on kind = "project".
+ */
 export const projects = sqliteTable("projects", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   /** Folder name in projects/ and _working/. */
   name: text("name").notNull().unique(),
+  kind: text("kind", { enum: ["project", "space"] }).notNull().default("project"),
   brief: text("brief"),
   status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
   createdAt: createdAt(),
@@ -36,6 +41,34 @@ export const agentSessions = sqliteTable("agent_sessions", {
   sdkSessionId: text("sdk_session_id").notNull().unique(),
   startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   lastActiveAt: text("last_active_at"),
+});
+
+/**
+ * One agent turn (a message and everything the agent did for it). A turn still "running" when the
+ * studio starts again was cut off (restart, logout): it becomes "interrupted" and the page offers Resume.
+ */
+export const agentTurns = sqliteTable("agent_turns", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  sdkSessionId: text("sdk_session_id"),
+  source: text("source", { enum: ["user", "studio"] }).notNull().default("user"),
+  prompt: text("prompt").notNull(),
+  status: text("status", { enum: ["running", "done", "failed", "stopped", "interrupted"] }).notNull().default("running"),
+  error: text("error"),
+  startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
+  endedAt: text("ended_at"),
+}, (t) => [index("agent_turns_project_idx").on(t.projectId)]);
+
+/**
+ * Toolkit runs the studio has acted on once (resumed, woke the agent about, or posted a notice for),
+ * so a restart never repeats it.
+ */
+export const runNotices = sqliteTable("run_notices", {
+  runId: text("run_id").primaryKey(),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  action: text("action", { enum: ["woke_agent", "posted_notice", "resumed", "gave_up", "too_old"] }).notNull(),
+  createdAt: createdAt(),
 });
 
 export const videos = sqliteTable("videos", {

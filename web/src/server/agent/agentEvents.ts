@@ -7,14 +7,33 @@
  */
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
-import type { RunEvent } from "@/lib/runSummary";
+import type { RunSummary } from "@/lib/runSummary";
 
 interface Base {
   at: string;
 }
 
+/**
+ * What the agent is doing right now, owned by the server (see agentActivity.ts). `elapsedSeconds` is
+ * computed on the server when sent, so the browser never compares its clock with the server's.
+ */
+export interface AgentActivity {
+  phase: "thinking" | "tool" | "approval" | "background" | "retrying";
+  label: string;
+  elapsedSeconds: number;
+}
+
+/** A studio message in the conversation (not from the agent), optionally with one action. */
+export interface Notice {
+  tone: "info" | "ok" | "warn";
+  text: string;
+  /** A button that sends `message` to the agent. */
+  action?: { label: string; message: string };
+}
+
 export type AgentUiEvent = Base & (
-  | { kind: "user"; text: string }
+  /** `source: "studio"` = sent by the studio on the creator's behalf (Resume, render finished). */
+  | { kind: "user"; text: string; source?: "studio" }
   | { kind: "assistant_text"; text: string }
   | { kind: "tool_call"; id: string; name: string; summary: string }
   | { kind: "tool_result"; id: string; ok: boolean; preview: string }
@@ -23,8 +42,13 @@ export type AgentUiEvent = Base & (
   | { kind: "session"; sessionId: string; model: string; credential: string }
   | { kind: "turn_done"; ok: boolean; seconds: number; turns: number; error?: string }
   | { kind: "status"; busy: boolean }
+  /** Files a page shows changed on disk (see server/events/projectWatcher.ts): re-render those parts. */
+  | { kind: "changed"; topics: string[] }
   | { kind: "error"; message: string }
-  | { kind: "run_event"; event: RunEvent }
+  /** The newest toolkit run, summarised and liveness-checked on the server. */
+  | { kind: "run"; summary: RunSummary | null }
+  | { kind: "activity"; activity: AgentActivity | null }
+  | ({ kind: "notice" } & Notice)
 );
 
 export const now = (): string => new Date().toISOString();

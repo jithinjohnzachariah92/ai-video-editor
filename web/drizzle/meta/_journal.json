@@ -8,6 +8,20 @@
       "when": 1795719019213,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795765785598,
+      "tag": "0001_conversation_owner_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795773918415,
+      "tag": "0002_turns_and_run_notices",
+      "breakpoints": true
     }
   ]
 }

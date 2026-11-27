@@ -26,10 +26,8 @@ export const openDatabase = (file: string = paths().database): StudioDb => {
   return db;
 };
 
-let shared: StudioDb | null = null;
+// on globalThis: Next.js may load this module more than once (startup code, route handlers, dev reloads)
+const store = globalThis as typeof globalThis & { __studioDb?: StudioDb };
 
 /** The process-wide database connection, opened (and migrated) on first use. */
-export const getDb = (): StudioDb => {
-  shared ??= openDatabase();
-  return shared;
-};
+export const getDb = (): StudioDb => (store.__studioDb ??= openDatabase());

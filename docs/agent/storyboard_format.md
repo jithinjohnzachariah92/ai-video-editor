@@ -20,6 +20,7 @@
    "crop_x": 0.5,                        // 0..1 horizontal position of the vertical crop
    "fit": "fill",                        // fill (crop) | fit (whole frame on blurred background)
    "zoom": 1.0, "speed": 1.0, "audio_db": 0, "mute": false, "captions": true,
+   "music": true,                        // false = no music bed under this shot (talking); ~0.8 s fades
    "grade": {"saturation": 1.15},
    "text": [{"text": "Bond Street", "style": "title", "start": 0, "end": 2.0, "y": 18}]}
  ],
@@ -27,6 +28,15 @@
 }
 ```
 
+- **Chapters (long videos):** `"chapters": [{"shot": 0, "title": "Intro"}, {"shot": 8, "title": "Westminster"}]`
+  (`shot` = 0-based index where the chapter starts). Without it, every route shot that arrives somewhere
+  starts a chapter named after the place. YouTube needs the first at 0:00, at least 3, each ≥ 10 s; shorter
+  ones are merged. Code: `ave/render/chapters.py`.
+- **Origin:** `"idea": "<id>"` = the suggested idea this project was started from (written by
+  `ave new --idea`); keep it.
+- **Shorts:** `"parent": "<long video project>"`, `"kind": "short"` and `"short": {...}` link a short to the
+  long video it was cut from. `ave make-short` writes these; keep them when editing. See
+  `docs/agent/shorts_from_long_videos.md`.
 - **Keyframes (camera moves):** a shot's `"keyframes"` list animates zoom / pan / tilt:
   `[{"t": 0, "zoom": 1.0, "crop_x": 0.3}, {"t": 2.0, "zoom": 1.25, "crop_x": 0.6, "ease": "out"}]`.
   `t` = seconds from the shot start; missing values carry over; `ease` (`linear`|`in`|`out`|`in_out`,
