@@ -1,7 +1,7 @@
 import { now, type AgentUiEvent } from "@/server/agent/agentEvents";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { subscribe } from "@/server/agent/eventBus";
-import { watchProject } from "@/server/events/projectWatcher";
+import { currentRun, watchProject } from "@/server/events/projectWatcher";
 import { errorResponse, conversationName, type ProjectParams } from "@/server/http";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,10 @@ export const GET = async (request: Request, context: ProjectParams) => {
       const send = (event: AgentUiEvent) => write(`data: ${JSON.stringify(event)}\n\n`);
       const { unsubscribe } = subscribe(name, send);
       void watchProject(name);
+      // the page's starting point: busy, what the agent is doing, and the newest run (even one started earlier)
       send({ at: now(), kind: "status", busy: agentRunner().isBusy(name) });
+      send({ at: now(), kind: "activity", activity: agentRunner().activityOf(name) });
+      void currentRun(name).then((summary) => send({ at: now(), kind: "run", summary }), () => {});
       const ping = setInterval(() => write(": ping\n\n"), PING_MS);
       cleanup = () => {
         clearInterval(ping);

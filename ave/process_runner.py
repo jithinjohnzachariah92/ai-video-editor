@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ave.stops import SystemStop, signal_name
+
 
 def log(*parts):
     print(*parts, flush=True)
@@ -15,6 +17,8 @@ def run(cmd, capture=False, check=True, cwd=None):
     result = subprocess.run([str(c) for c in cmd], cwd=cwd,
                             stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
                             stderr=subprocess.PIPE)
+    if check and result.returncode < 0:          # the tool was killed by a signal (logout, shutdown)
+        raise SystemStop(f"{Path(str(cmd[0])).name} ended by {signal_name(-result.returncode)}")
     if check and result.returncode:
         sys.stderr.write(result.stderr.decode(errors="ignore")[-4000:])
         raise SystemExit(f"command failed: {' '.join(map(str, cmd[:8]))} ...")

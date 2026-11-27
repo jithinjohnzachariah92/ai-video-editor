@@ -77,6 +77,11 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
   ~30 s reels and 45-60 s stories on different parts of the route, and each proposal has a button to ask
   the agent to make it. Shorts are their own vertical projects, linked to the long video.
 - Renders refuse to start when the disk can't hold them.
+- **Live activity and recovery:** the chat always shows what the agent is doing (with a timer) and the
+  render's stage, shots and time left. Full renders run detached, so they keep going if the agent, the
+  studio or your Mac's sleep interrupts things; a render cut off by a logout or restart resumes by itself
+  when the studio is back (finished shots are cached). When a render ends, the agent checks it if you have
+  the project open, or the chat shows a button to ask it. An agent turn cut off mid-way shows **Resume**.
 - The agent is the same one as in the terminal (it reads `CLAUDE.md`), runs on your Claude subscription,
   and refuses to continue if a run would bill API credits. Reads, searches and `bin/ave` commands run
   without asking; everything else asks first.

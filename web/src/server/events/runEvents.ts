@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { parseRunEvents, summarizeRun, type RunEvent, type RunSummary } from "@/lib/runSummary";
+import { withLiveness } from "@/server/events/runLiveness";
 
 export { parseRunEvents, summarizeRun, type RunEvent, type RunEventType, type RunStatus, type RunSummary } from "@/lib/runSummary";
 
@@ -21,8 +22,18 @@ export const listRunFiles = async (runsDir: string): Promise<string[]> => {
   }
 };
 
+/** The newest run in a runs/ folder, with "running" checked against the live process. */
 export const latestRun = async (runsDir: string): Promise<RunSummary | null> => {
   const [newest] = await listRunFiles(runsDir);
   if (!newest) return null;
-  return summarizeRun(await readRunEvents(newest));
+  return withLiveness(summarizeRun(await readRunEvents(newest)));
+};
+
+/** The newest run's events plus its checked summary (for a page's first view of a run in progress). */
+export const latestRunSnapshot = async (runsDir: string): Promise<{ events: RunEvent[]; summary: RunSummary } | null> => {
+  const [newest] = await listRunFiles(runsDir);
+  if (!newest) return null;
+  const events = await readRunEvents(newest);
+  const summary = await withLiveness(summarizeRun(events));
+  return summary ? { events, summary } : null;
 };

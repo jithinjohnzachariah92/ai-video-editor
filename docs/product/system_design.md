@@ -56,6 +56,9 @@ flowchart TB
 | Tools | Phase 1: the agent's own Bash tool with `bin/ave *` pre-approved; typed `ave` tools (`createSdkMcpServer()` + `tool()`) deferred | The toolkit's run events already give structured progress, so typed tools would add little now; they return when tools need typed outputs (packaging, publishing) |
 | Approvals | `canUseTool` + an approval queue the UI resolves (Allow / Deny cards); style and storyboard approval by reply ("Approve storyboard" quick reply) | Any tool that isn't pre-approved waits for a click; content gates follow the agent instructions |
 | Live view | Agent messages + `ave` JSON-lines events -> SSE; a per-page watcher fingerprints the files each page shows and sends `changed` with the topics that differ | The creator watches tool calls and render progress in real time; pages re-render exactly when the server's files change (the browser never guesses from agent status or clocks) |
+| Long jobs | Renders run detached (`ave render --detach`: own process session, own log); runs end with `run_finished`, `run_failed` (`stopped` when the user stopped it) or `run_interrupted` (system signal, or a tool killed by one); a "running" run whose process is gone (checked by process identity, not just id) counts as interrupted | A render survives the agent, the studio and sleep; a logout or restart never leaves a run stuck on "running" |
+| Recovery | Render supervisor (studio start, every minute, and at once when a watched run ends): resumes interrupted renders (cached shots, no plan usage; at most 3 times in a row), and when a render ends wakes the agent if someone has the project open, otherwise posts a notice with a button. Agent turns are recorded; a turn still "running" at studio start becomes "interrupted" and the page offers Resume (the creator's choice: no unattended plan usage). Dropped connections are retried by resuming the session | Work continues after sleep, logout or a crash without the creator re-explaining anything |
+| Live activity | The server owns "what the agent is doing" (thinking, a tool step, waiting for approval, a background task, retrying) and sends it with server-computed elapsed time; the newest run is sent whole on connect | The page always shows activity and real progress, even when opened mid-render |
 | Logging | Studio logger: terminal + `_working/_shared/logs/studio.log` (5 MB, 3 files kept); one line per agent step, errors with stack | Works however the studio is started; bounded on disk; says what the agent did, not just HTTP requests |
 | Sessions | `resume` with stored session IDs per project; "New conversation" starts fresh | Pick up a project days later with full context |
 | Credential check | The SDK's init message reports `apiKeySource`; anything but the claude.ai login stops the turn | The studio can't silently bill API credits |
@@ -142,7 +145,8 @@ web/
   server/agent/        runner, system prompt additions, approval queue
   server/tools/        one file per tool: scan.ts, render.ts, package.ts, publish.ts, analytics.ts
   server/db/           schema.ts, migrations
-  server/events/       ave event reader, project watcher (run tail + `changed` topics)
+  server/events/       ave event reader, project watcher (run summaries + `changed` topics), run liveness
+  server/jobs/         render supervisor (resume, finish notices), run controls (stop / resume)
   server/logging/      studio logger (terminal + rotating file)
   server/youtube/      oauth.ts, upload.ts, analytics.ts
   server/storage/      disk usage per project, clear/archive actions, free-space checks

@@ -3,7 +3,9 @@
  *
  * One watcher per conversation (a project, or the Ideas space), started by the stream route and
  * stopped when the last tab leaves. Every second it:
- * - tails the newest toolkit run file and publishes its new lines as `run_event`s (live progress);
+ * - tails the newest toolkit run file and publishes its summary as `run` (live progress), checking the
+ *   process is still alive when the file goes quiet; a run that ends or dies is handed to the render
+ *   supervisor (resume, notices);
  * - takes a fingerprint of the files the page renders and publishes `changed` with the topics that
  *   differ, so the browser re-renders exactly when the server's view of the files changed.
  *
@@ -16,12 +18,26 @@ import { join } from "node:path";
 
 import { now } from "@/server/agent/agentEvents";
 import { listenerCount, publish } from "@/server/agent/eventBus";
-import { listRunFiles, parseRunEvents } from "@/server/events/runEvents";
+import { listRunFiles, parseRunEvents, readRunEvents, summarizeRun, type RunEvent, type RunSummary } from "@/server/events/runEvents";
+import { withLiveness } from "@/server/events/runLiveness";
 import { logger } from "@/server/logging/logger";
 import { paths, projectRunsDir } from "@/server/workspace/paths";
 import { IDEAS_SPACE } from "@/server/workspace/projectNames";
 
 const POLL_MS = 1000;
+/** A running run whose file has been quiet this long gets its process checked (then every this often). */
+const LIVENESS_AFTER_MS = 10_000;
+
+/**
+ * Called when a watched run ends or its process is found dead (set by the render supervisor at startup).
+ * Kept on globalThis like the other process-wide state: Next.js loads the startup code and the route
+ * handlers as separate module instances, so a module-level variable would not be shared.
+ */
+type RunSettledHandler = (key: string, summary: RunSummary) => void;
+const handlers = globalThis as typeof globalThis & { __studioRunSettled?: RunSettledHandler };
+export const setRunSettledHandler = (handler: RunSettledHandler): void => {
+  handlers.__studioRunSettled = handler;
+};
 
 export type Topic = "storyboard" | "renders" | "proposals" | "projects" | "ideas";
 
@@ -95,6 +111,10 @@ interface Watch {
   timer: NodeJS.Timeout;
   runFile: string | null;
   runOffset: number;
+  runEvents: RunEvent[];
+  run: RunSummary | null;
+  lastRunChange: number;
+  lastLivenessCheck: number;
   print: Fingerprint;
   polling: boolean;
   lastError: string | null;
@@ -118,16 +138,46 @@ const readNew = async (file: string, offset: number): Promise<{ text: string; of
   }
 };
 
+const publishRun = (key: string, watch: Watch, summary: RunSummary | null) => {
+  const settledNow = watch.run?.status === "running" && summary !== null && summary.status !== "running";
+  watch.run = summary;
+  publish(key, { at: now(), kind: "run", summary });
+  if (settledNow && summary) handlers.__studioRunSettled?.(key, summary);
+};
+
 const tailRuns = async (key: string, watch: Watch) => {
   const [newest] = await listRunFiles(projectRunsDir(key));
   if (!newest) return;
   if (newest !== watch.runFile) {
-    watch.runFile = newest; // a new run started: read it from the start so the UI sees run_started
+    watch.runFile = newest; // a new run started: read it from the start
     watch.runOffset = 0;
+    watch.runEvents = [];
   }
   const { text, offset } = await readNew(newest, watch.runOffset);
   watch.runOffset = offset;
-  for (const event of parseRunEvents(text)) publish(key, { at: now(), kind: "run_event", event });
+  const fresh = parseRunEvents(text);
+  const clock = Date.now();
+  if (fresh.length) {
+    watch.runEvents = [...watch.runEvents, ...fresh];
+    watch.lastRunChange = clock;
+    publishRun(key, watch, summarizeRun(watch.runEvents));
+    return;
+  }
+  // quiet file + "running": make sure the process still exists (a killed run never says so itself)
+  if (watch.run?.status === "running" && clock - watch.lastRunChange > LIVENESS_AFTER_MS
+      && clock - watch.lastLivenessCheck > LIVENESS_AFTER_MS) {
+    watch.lastLivenessCheck = clock;
+    const checked = await withLiveness(watch.run);
+    if (checked && checked.status !== "running") publishRun(key, watch, checked);
+  }
+};
+
+/** The newest run as the page should first see it (summary of the whole file, liveness checked). */
+export const currentRun = async (key: string): Promise<RunSummary | null> => {
+  const watch = watches.get(key);
+  if (watch?.run) return watch.run;
+  const [newest] = await listRunFiles(projectRunsDir(key));
+  return newest ? withLiveness(summarizeRun(await readRunEvents(newest))) : null;
 };
 
 const poll = async (key: string, watch: Watch) => {
@@ -154,13 +204,20 @@ const poll = async (key: string, watch: Watch) => {
   }
 };
 
-/** Start watching (idempotent). Runs are followed from their current end: history loads separately. */
+/** Start watching (idempotent). The newest run is read whole, so a page opened mid-render sees its progress. */
 export const watchProject = async (key: string): Promise<void> => {
   if (watches.has(key)) return;
   const [newest] = await listRunFiles(projectRunsDir(key));
+  // one read: the offset is exactly what was parsed, so nothing written meanwhile is skipped
+  const { text, offset } = newest ? await readNew(newest, 0) : { text: "", offset: 0 };
+  const events = parseRunEvents(text);
   const watch: Watch = {
     runFile: newest ?? null,
-    runOffset: newest ? (await stat(newest)).size : 0,
+    runOffset: offset,
+    runEvents: events,
+    run: await withLiveness(summarizeRun(events)),
+    lastRunChange: Date.now(),
+    lastLivenessCheck: 0,
     print: await fingerprint(key),
     polling: false,
     lastError: null,

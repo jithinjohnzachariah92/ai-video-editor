@@ -12,6 +12,7 @@ import { paths } from "@/server/workspace/paths";
 /** Events worth keeping in history (live-only signals like status are skipped). */
 const PERSISTED = new Set<AgentUiEvent["kind"]>([
   "user", "assistant_text", "tool_call", "tool_result", "approval_request", "approval_resolved", "turn_done", "error", "session",
+  "notice",
 ]);
 
 export const conversationFile = (project: string): string => join(paths().projects, project, "conversation.jsonl");

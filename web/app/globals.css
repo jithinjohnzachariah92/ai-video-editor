@@ -151,3 +151,26 @@ h3.small { margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em
 .idea p { margin: 0; }
 .idea-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .evidence { margin: 6px 0; padding-left: 18px; }
+
+/* live status: what the agent is doing, run progress, notices */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.18); border-top-color: var(--accent, #5b7cfa);
+  border-radius: 50%; animation: spin 0.9s linear infinite; display: inline-block; flex: none; }
+.spinner.small { width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.activity { display: flex; gap: 10px; align-items: center; padding: 8px 12px; margin: 6px 0; border-radius: 8px;
+  background: rgba(91,124,250,0.08); font-size: 13px; }
+.activity-approval { background: rgba(250,190,70,0.12); }
+.activity-approval .spinner { border-top-color: #f5b942; animation-duration: 2s; }
+.activity-retrying { background: rgba(250,120,90,0.12); }
+.activity-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-time { font-variant-numeric: tabular-nums; opacity: 0.7; }
+.runbar-text { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.run-interrupted, .run-stopped { background: rgba(250,190,70,0.10); }
+.warn-banner { display: flex; gap: 10px; align-items: center; background: rgba(250,190,70,0.12); }
+.notice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid var(--line); font-size: 13px; }
+.notice-ok { border-color: rgba(80,200,120,0.4); }
+.notice-warn { border-color: rgba(250,190,70,0.5); }
+.notice .msg-time { margin-left: auto; }
+.msg-studio .msg-body { opacity: 0.85; font-style: italic; }
+.msg-from { font-size: 11px; opacity: 0.6; margin-bottom: 2px; }

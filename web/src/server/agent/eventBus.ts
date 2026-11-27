@@ -26,7 +26,7 @@ const channel = (project: string): Channel => {
 };
 
 /** Live signals: meaningful only at the moment they happen, so never kept for replay. */
-const TRANSIENT = new Set<AgentUiEvent["kind"]>(["status", "changed"]);
+const TRANSIENT = new Set<AgentUiEvent["kind"]>(["status", "changed", "activity", "run"]);
 
 export const publish = (project: string, event: AgentUiEvent): void => {
   const c = channel(project);

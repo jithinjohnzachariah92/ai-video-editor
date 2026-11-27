@@ -20,6 +20,7 @@
    "crop_x": 0.5,                        // 0..1 horizontal position of the vertical crop
    "fit": "fill",                        // fill (crop) | fit (whole frame on blurred background)
    "zoom": 1.0, "speed": 1.0, "audio_db": 0, "mute": false, "captions": true,
+   "music": true,                        // false = no music bed under this shot (talking); ~0.8 s fades
    "grade": {"saturation": 1.15},
    "text": [{"text": "Bond Street", "style": "title", "start": 0, "end": 2.0, "y": 18}]}
  ],
