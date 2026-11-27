@@ -6,6 +6,7 @@ using the `bin/ave` toolkit (ffmpeg, whisper.cpp, Silero VAD). You plan, the use
 The instructions are split by topic; each file below is loaded with this one.
 
 @docs/agent/non_negotiable_rules.md
+@docs/agent/creator_playbook.md
 @docs/agent/folders_and_media_workspace.md
 @docs/agent/toolkit_commands.md
 @docs/agent/editing_workflow.md

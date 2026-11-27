@@ -64,6 +64,10 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
 - **Projects page:** grouped by stage: **Ready to publish** (final 4K renders you approved), **In progress**
   (drafts, renders running, renders awaiting your approval), and folded **Tests & scratch** and **Archived**.
   Shorts sit under their long video. Get video ideas, or create a project (optionally with a first brief).
+- **Playbook:** your own rules for your videos (house style, long-form, shorts), learned from working with
+  you and kept privately in `~/Movies/AI Video Editor/playbook/`. The agent follows it on every task and
+  proposes a new rule when you correct it the same way twice or say "always"/"never" (only with your yes).
+  New installs start from `templates/playbook/`; see it on the studio's Playbook page.
 - **Approval for YouTube:** on a project, watch the final render and click **Approve for YouTube**; a new
   render or a storyboard edit needs approving again. Test renders (`ave render --test`) stay in the
   project's working files and never reach `export/`.

@@ -17,6 +17,7 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
         <nav className="nav">
           <Link href="/">Projects</Link>
           <Link href="/ideas">Ideas</Link>
+          <Link href="/playbook">Playbook</Link>
         </nav>
         <span className="muted">AI Video Editor · local</span>
       </header>

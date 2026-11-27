@@ -201,3 +201,7 @@ h3.small { margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em
 details.card > summary { cursor: pointer; list-style: none; }
 details.card > summary::-webkit-details-marker { display: none; }
 h2.inline { display: inline; }
+
+/* playbook */
+.playbook-file { margin: 16px 0; }
+.playbook-text { white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.55; margin: 0; }

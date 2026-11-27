@@ -19,6 +19,7 @@ USER_STYLES = MEDIA_HOME / "styles"
 MODELS = MEDIA_HOME / "models"
 FONTS = MEDIA_HOME / "fonts"
 MUSIC = MEDIA_HOME / "music"
+PLAYBOOK = MEDIA_HOME / "playbook"          # the creator's rules for their videos (ave/playbook.py)
 
 # Everything regenerable lives in _working/: delete it and you lose time, never work.
 #   _working/<project>/render/   4K shot segments, audio, concat list

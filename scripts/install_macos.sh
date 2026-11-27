@@ -93,6 +93,8 @@ fetch_verified "https://huggingface.co/ggerganov/whisper.cpp/resolve/$WHISPER_RE
   "$DATA/models/ggml-$MODEL.bin" "$WHISPER_SHA" "$WHISPER_SIZE"
 
 chmod +x "$HERE/bin/ave"
+echo "== Playbook (your rules for your videos; never overwritten)"
+"$HERE/bin/ave" playbook init
 echo "== Check"
 "$HERE/bin/ave" doctor
 echo

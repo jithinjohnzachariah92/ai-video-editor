@@ -5,10 +5,10 @@ import sys
 from ave import run_events
 
 from ave.commands import (analyze_style, check_video, detect_speech, doctor, make_short, mark_project, migrate_workspace,
-                          new_project, propose_shorts, render_video, save_ideas, scan_clips, transcribe_clip)
+                          new_project, playbook, propose_shorts, render_video, save_ideas, scan_clips, transcribe_clip)
 
 COMMANDS = (doctor, scan_clips, analyze_style, transcribe_clip, detect_speech, new_project, render_video,
-            check_video, migrate_workspace, propose_shorts, make_short, save_ideas, mark_project)
+            check_video, migrate_workspace, propose_shorts, make_short, save_ideas, mark_project, playbook)
 
 
 def main(argv=None):

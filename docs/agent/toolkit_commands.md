@@ -2,6 +2,7 @@
 
 ```
 bin/ave doctor                               # tools, encoders, models, fonts
+bin/ave playbook [show|init|path]            # the user's playbook (read it first in a terminal session)
 bin/ave scan "<folder>" [--speech]           # probe every clip, contact sheets, GPS, % talking
 bin/ave style reference/*.mp4 --name <style> # pacing, palette, loudness + draft style sheet
 bin/ave transcribe <clip> [--lang en]        # word timestamps (whisper.cpp)

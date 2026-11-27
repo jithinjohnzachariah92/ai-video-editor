@@ -6,6 +6,7 @@
  * - Reads, searches and the ave toolkit are pre-approved; anything else (file edits, other commands,
  *   web access) asks in the UI.
  */
+import { playbookContext } from "@/server/agent/playbook";
 import { mediaHome } from "@/server/workspace/paths";
 import { IDEAS_SPACE } from "@/server/workspace/projectNames";
 
@@ -30,6 +31,7 @@ const ideasContext = (): string => [
   "docs/agent/ideas_from_footage.md: look at the footage, save 3-6 grounded ideas with `bin/ave ideas`,",
   "summarise them, and wait. Don't create projects or render here; the creator starts an idea from its card.",
   `Media workspace: ${mediaHome()}`,
+  playbookContext(),
 ].join("\n");
 
 export const studioContext = (project: string): string => project === IDEAS_SPACE ? ideasContext() : [
@@ -38,4 +40,5 @@ export const studioContext = (project: string): string => project === IDEAS_SPAC
   "The creator reads your messages in a browser and approves tool use there; keep updates short and say",
   "clearly when you are waiting for approval (style sheet, storyboard) before rendering.",
   `Render with: bin/ave render ${project}`,
+  playbookContext(),
 ].join("\n");
