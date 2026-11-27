@@ -25,10 +25,15 @@ const channel = (project: string): Channel => {
   return c;
 };
 
+/** Live signals: meaningful only at the moment they happen, so never kept for replay. */
+const TRANSIENT = new Set<AgentUiEvent["kind"]>(["status", "changed"]);
+
 export const publish = (project: string, event: AgentUiEvent): void => {
   const c = channel(project);
-  c.recent.push(event);
-  if (c.recent.length > REPLAY) c.recent.splice(0, c.recent.length - REPLAY);
+  if (!TRANSIENT.has(event.kind)) {
+    c.recent.push(event);
+    if (c.recent.length > REPLAY) c.recent.splice(0, c.recent.length - REPLAY);
+  }
   for (const listener of c.listeners) {
     try {
       listener(event);

@@ -82,8 +82,9 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
   without asking; everything else asks first.
 - `STUDIO_SIMULATED_AGENT=1 npm run dev` runs a scripted stand-in agent, for working on the UI without
   signing in or using plan usage.
-Developing it: `cd web && npm run dev`, checks `npm run typecheck` and `npm test`. Logs:
-`~/Movies/AI Video Editor/_working/_shared/logs/`. The plan is in `docs/product/`.
+Developing it: `cd web && npm run dev`, checks `npm run typecheck` and `npm test`. The studio logs each
+agent step and error to the terminal and to `~/Movies/AI Video Editor/_working/_shared/logs/studio.log`
+(rotated at 5 MB). The plan is in `docs/product/`.
 
 ## Where things live
 | Place | What |

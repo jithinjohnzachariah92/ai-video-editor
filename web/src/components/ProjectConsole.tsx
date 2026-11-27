@@ -6,7 +6,7 @@
  * (re)connect the history is reloaded, so nothing is missed if the connection drops.
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { summarizeRun, type RunEvent } from "@/lib/runSummary";
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
@@ -112,17 +112,13 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint 
     setBusy(data.busy);
   }, [project]);
 
-  // Refresh the server-rendered parts (storyboard, latest render) only when something finished: on a
-  // busy -> idle change or a finished toolkit run. Refreshing on every connection reloaded the page in a
-  // loop. The router lives in a ref so a refresh can never re-run the effect and reconnect the stream.
-  const routerRef = useRef(router);
-  routerRef.current = router;
-  const wasBusy = useRef(initialBusy);
+  // Server-rendered panels (storyboard, latest render, shorts, ideas) re-render when the server says
+  // the files behind them changed (`changed` events from the project watcher). useEffectEvent keeps
+  // the stream independent of the router, so a refresh never reconnects it.
+  const refreshPanels = useEffectEvent(() => router.refresh());
 
   useEffect(() => {
-    const refresh = () => routerRef.current.refresh();
     const source = new EventSource(api(project, "/stream"));
-    const connectedAt = Date.now();
     source.onopen = () => {
       setConnected(true);
       void loadHistory();
@@ -132,13 +128,14 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint 
       const event = JSON.parse(message.data) as AgentUiEvent;
       if (event.kind === "status") {
         setBusy(event.busy);
-        if (wasBusy.current && !event.busy) refresh(); // the agent finished: new storyboard / render may exist
-        wasBusy.current = event.busy;
+        return;
+      }
+      if (event.kind === "changed") {
+        refreshPanels();
         return;
       }
       if (event.kind === "run_event") {
         setRunEvents((previous) => (event.event.type === "run_started" ? [event.event] : [...previous, event.event]));
-        if (event.event.type === "run_finished" && Date.parse(event.event.ts) > connectedAt) refresh(); // not a replayed old run
         return;
       }
       setEvents((previous) => [...previous, event]);

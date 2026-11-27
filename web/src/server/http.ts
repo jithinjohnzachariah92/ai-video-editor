@@ -1,11 +1,12 @@
 /** Small helpers shared by the API route handlers. */
+import { logger } from "@/server/logging/logger";
 import { InvalidProjectName, assertConversationName, assertProjectName } from "@/server/workspace/projectNames";
 
 export const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 
 export const errorResponse = (error: unknown): Response => {
   if (error instanceof InvalidProjectName) return json({ error: error.message }, 400);
-  console.error("[studio]", error);
+  logger.error("http", "request failed", error);
   return json({ error: (error as Error).message ?? "Something went wrong" }, 500);
 };
 

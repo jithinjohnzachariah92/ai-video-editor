@@ -1,7 +1,7 @@
 import { now, type AgentUiEvent } from "@/server/agent/agentEvents";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { subscribe } from "@/server/agent/eventBus";
-import { followRuns } from "@/server/events/runTail";
+import { watchProject } from "@/server/events/projectWatcher";
 import { errorResponse, conversationName, type ProjectParams } from "@/server/http";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 const PING_MS = 15_000;
 
 /**
- * Server-sent events for one project: agent events and toolkit run events, live.
+ * Server-sent events for one project (or the Ideas space): agent events, toolkit run events and
+ * `changed` (files the page shows changed), live.
  * History is loaded separately (GET .../history), so the stream only carries what happens next.
  */
 export const GET = async (request: Request, context: ProjectParams) => {
@@ -32,7 +33,7 @@ export const GET = async (request: Request, context: ProjectParams) => {
       };
       const send = (event: AgentUiEvent) => write(`data: ${JSON.stringify(event)}\n\n`);
       const { unsubscribe } = subscribe(name, send);
-      void followRuns(name);
+      void watchProject(name);
       send({ at: now(), kind: "status", busy: agentRunner().isBusy(name) });
       const ping = setInterval(() => write(": ping\n\n"), PING_MS);
       cleanup = () => {

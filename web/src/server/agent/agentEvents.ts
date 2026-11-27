@@ -23,6 +23,8 @@ export type AgentUiEvent = Base & (
   | { kind: "session"; sessionId: string; model: string; credential: string }
   | { kind: "turn_done"; ok: boolean; seconds: number; turns: number; error?: string }
   | { kind: "status"; busy: boolean }
+  /** Files a page shows changed on disk (see server/events/projectWatcher.ts): re-render those parts. */
+  | { kind: "changed"; topics: string[] }
   | { kind: "error"; message: string }
   | { kind: "run_event"; event: RunEvent }
 );
