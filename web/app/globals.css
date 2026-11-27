@@ -174,3 +174,30 @@ h3.small { margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em
 .notice .msg-time { margin-left: auto; }
 .msg-studio .msg-body { opacity: 0.85; font-style: italic; }
 .msg-from { font-size: 11px; opacity: 0.6; margin-bottom: 2px; }
+
+/* landing page: projects by stage */
+.actions-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; flex-wrap: wrap; }
+.new-project-panel > summary { list-style: none; cursor: pointer; }
+.new-project-panel > summary::-webkit-details-marker { display: none; }
+.new-project-panel[open] { flex-basis: 100%; }
+.new-project-panel[open] > summary { margin-bottom: 12px; }
+.stage-section { margin: 28px 0; }
+.stage-section h2 { margin: 0 0 4px; font-size: 18px; }
+.stage-section.folded > summary { cursor: pointer; list-style: none; }
+.stage-section.folded > summary::-webkit-details-marker { display: none; }
+.stage-section.folded > summary h2::before { content: "▸ "; opacity: 0.5; }
+.stage-section.folded[open] > summary h2::before { content: "▾ "; }
+.stage-section.folded .stage-section { margin-top: 8px; }
+.badge.stage-ready { background: rgba(80,200,120,0.15); color: #7ee2a0; }
+.badge.stage-rendered { background: rgba(250,190,70,0.15); color: #f5c76a; }
+.badge.stage-rendering { background: rgba(91,124,250,0.15); color: #9fb2ff; }
+.badge.stage-draft, .badge.stage-legacy, .badge.stage-test { background: rgba(255,255,255,0.06); color: var(--muted, #9aa3b2); }
+.footer-note { margin-top: 32px; }
+.empty.small { padding: 12px 0; }
+
+.approval { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.crumbs .badge { margin-left: 8px; }
+.purpose-control { margin-left: 8px; }
+details.card > summary { cursor: pointer; list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }
+h2.inline { display: inline; }

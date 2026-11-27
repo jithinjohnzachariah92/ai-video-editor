@@ -11,6 +11,7 @@ import { paths, projectRunsDir, projectWorkingDir } from "@/server/workspace/pat
 
 export interface RenderManifestSummary {
   runId: string;
+  purpose: "final" | "test";
   renderedAt: string;
   resolution: string | null;
   is4k: boolean | null;
@@ -47,6 +48,14 @@ export interface ProjectOverview {
   shortProposal: string | null;
   /** The suggested idea this project was started from (storyboard "idea"), or null. */
   idea: string | null;
+  /** "test" = a scratch or trial project (storyboard "purpose"); everything else is a real video. */
+  purpose: "video" | "test";
+  /** Newest test render (`ave render --test`, kept in _working/<name>/tests/), if any. */
+  lastTest: RenderManifestSummary | null;
+  /** export/<name>.mp4 exists although no final render was recorded (made before render records). */
+  hasLegacyExport: boolean;
+  /** When storyboard.json was last written (ISO). */
+  storyboardChangedAt: string | null;
   /** The storyboard has a route ("legs"), so `ave propose-shorts` works on it. */
   hasRoute: boolean;
   shotCount: number;
@@ -82,6 +91,7 @@ const toManifestSummary = (manifest: unknown): RenderManifestSummary | null => {
   const output = isRecord(manifest.output) ? manifest.output : {};
   return {
     runId: String(manifest.run_id ?? ""),
+    purpose: manifest.purpose === "test" ? "test" : "final",
     renderedAt: String(manifest.rendered_at ?? ""),
     resolution: typeof output.resolution === "string" ? output.resolution : null,
     is4k: typeof output.is_4k === "boolean" ? output.is_4k : null,
@@ -95,6 +105,37 @@ const toManifestSummary = (manifest: unknown): RenderManifestSummary | null => {
   };
 };
 
+const IDENTITY_KEYS = ["purpose", "idea", "parent", "short"] as const;
+
+/**
+ * A project's identity (ave/project_meta.py): projects/<name>/project.json, written only by toolkit
+ * commands so the agent rewriting the storyboard can't lose it; older projects kept these keys in
+ * the storyboard, which is still read when project.json doesn't have them.
+ */
+const readIdentity = async (dir: string, storyboard: Record<string, unknown>): Promise<Record<string, unknown>> => {
+  const meta = await readJson(join(dir, "project.json")).catch(() => ({}));
+  const identity: Record<string, unknown> = isRecord(meta) ? { ...meta } : {};
+  for (const key of IDENTITY_KEYS) {
+    if (identity[key] === undefined && storyboard[key] !== undefined) identity[key] = storyboard[key];
+  }
+  return identity;
+};
+
+/** The newest manifest in a folder that passes `keep`, and how many there are. */
+const newestManifest = async (folder: string, keep: (manifest: Record<string, unknown>) => boolean):
+  Promise<{ summary: RenderManifestSummary | null; count: number }> => {
+  const names = (await readdir(folder).catch(() => [] as string[])).filter((n) => n.endsWith(".manifest.json")).sort().reverse();
+  let count = 0;
+  let summary: RenderManifestSummary | null = null;
+  for (const n of names) {
+    const manifest = await readJson(join(folder, n)).catch(() => null);
+    if (!isRecord(manifest) || !keep(manifest)) continue;
+    count += 1;
+    summary ??= toManifestSummary(manifest);
+  }
+  return { summary, count };
+};
+
 export const loadProject = async (name: string): Promise<ProjectOverview | null> => {
   const dir = join(paths().projects, name);
   let storyboard: unknown;
@@ -104,23 +145,28 @@ export const loadProject = async (name: string): Promise<ProjectOverview | null>
     return null; // not a project folder
   }
   const sb = isRecord(storyboard) ? storyboard : {};
-  const manifestFiles = (await readdir(join(dir, "renders")).catch(() => [] as string[]))
-    .filter((n) => n.endsWith(".manifest.json"))
-    .sort();
-  const newest = manifestFiles.at(-1);
-  const lastRender = newest ? toManifestSummary(await readJson(join(dir, "renders", newest)).catch(() => null)) : null;
+  const id = await readIdentity(dir, sb);
+  const finals = await newestManifest(join(dir, "renders"), (m) => m.purpose !== "test");
+  const lastTest = await newestManifest(join(projectWorkingDir(name), "tests"), () => true);
+  const lastRender = finals.summary;
+  const storyboardStat = await stat(join(dir, "storyboard.json")).catch(() => null);
+  const hasLegacyExport = !lastRender && (await stat(join(paths().export, `${name}.mp4`)).then(() => true, () => false));
   return {
     name,
     title: typeof sb.name === "string" ? sb.name : name,
     format: typeof sb.format === "string" ? sb.format : null,
-    parent: typeof sb.parent === "string" ? sb.parent : null,
-    kind: sb.kind === "short" || typeof sb.parent === "string" ? "short" : "video",
+    parent: typeof id.parent === "string" ? id.parent : null,
+    kind: typeof id.parent === "string" ? "short" : "video",
     hasRoute: Array.isArray(sb.legs) && sb.legs.length > 0,
-    shortProposal: isRecord(sb.short) && typeof sb.short.proposal === "string" ? sb.short.proposal : null,
-    idea: typeof sb.idea === "string" ? sb.idea : null,
+    shortProposal: isRecord(id.short) && typeof id.short.proposal === "string" ? id.short.proposal : null,
+    idea: typeof id.idea === "string" ? id.idea : null,
     shotCount: Array.isArray(sb.shots) ? sb.shots.length : 0,
-    renders: manifestFiles.length,
+    renders: finals.count,
     lastRender,
+    lastTest: lastTest.summary,
+    hasLegacyExport,
+    storyboardChangedAt: storyboardStat ? storyboardStat.mtime.toISOString() : null,
+    purpose: id.purpose === "test" ? "test" : "video",
     lastRun: await latestRun(projectRunsDir(name)),
     workingBytes: await folderSize(projectWorkingDir(name)),
   };

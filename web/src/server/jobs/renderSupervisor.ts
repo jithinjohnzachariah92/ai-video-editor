@@ -9,7 +9,7 @@
  * - finished or failed: if someone has the project open, wake the agent to check it and report
  *   (the creator is there); otherwise leave a notice with a button to ask the agent. Nothing uses the
  *   creator's plan while they are away.
- * - stopped by the user: nothing to do.
+ * - stopped by the user, or a test render (`--test`): nothing to do.
  */
 import { execFile } from "node:child_process";
 import { readdir } from "node:fs/promises";
@@ -91,7 +91,8 @@ export const createRenderSupervisor = (deps: SupervisorDeps) => {
 
   /** Act once on a run that is no longer running. Safe to call repeatedly. */
   const handleRun = async (project: string, run: RunSummary): Promise<void> => {
-    if (run.command !== "render" || run.status === "running" || inFlight.has(run.runId)) return;
+    // test renders are quick previews the agent waits for: not resumed, no notices
+    if (run.command !== "render" || run.purpose === "test" || run.status === "running" || inFlight.has(run.runId)) return;
     if (recorded(run.runId)) return;
     inFlight.add(run.runId);
     try {

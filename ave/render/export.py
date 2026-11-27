@@ -8,7 +8,9 @@ from ave.process_runner import remove_file, run
 from ave.workspace_paths import EXPORT
 
 
-def export_video(job, segment_paths, audio_path, out_path=None):
+def export_video(job, segment_paths, audio_path, out_path=None, prune=True):
+    """Join segments + audio into the output. `prune` removes cached segments the render no longer uses
+    (off for test renders, which use only part of the storyboard)."""
     EXPORT.mkdir(exist_ok=True)
     out = Path(out_path).expanduser() if out_path else EXPORT / f"{job.name}.mp4"
     concat_list = job.cache_dir / "concat.txt"
@@ -16,7 +18,8 @@ def export_video(job, segment_paths, audio_path, out_path=None):
     run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", concat_list, "-i", audio_path,
          "-map", "0:v", "-map", "1:a", "-map_metadata", "-1", "-c", "copy", "-shortest",
          "-movflags", "+faststart", out])
-    _remove_stale_segments(job, segment_paths)
+    if prune:
+        _remove_stale_segments(job, segment_paths)
     return out
 
 

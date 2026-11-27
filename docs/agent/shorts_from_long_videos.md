@@ -17,7 +17,7 @@ for the vertical frame and text is laid out for it.
    - **Vertical framing**: the source is usually landscape, so each scene shows a 9:16 strip. Set
      `crop_x` per scene so the subject (lights, shop front, people) is in the strip; check with the
      contact sheet in the scan or the frame check after rendering.
-   - Keep `parent`, `kind`, `short`, `places`, `legs` as written.
+   - Keep `places` and `legs` as written (the link to the long video is in project.json, not here).
 5. Render (`bin/ave render <short>`), check, and report all shorts together with their lengths.
 
 ## Quality note (tell the user once)
@@ -27,4 +27,5 @@ but the detail is that of the strip. Footage shot vertically gives true-4K short
 ## Not route videos
 `propose-shorts` needs a route (`legs`). For other long videos, propose shorts yourself from the
 storyboard's chapters and the scan (strong moments, a complete mini-story each), then create each with
-`bin/ave new <long>__<slug> --format vertical`, set `"parent"` and `"kind": "short"`, and build it.
+`bin/ave new <long>__<slug> --format vertical` and build it (ask the user before linking it: only
+`ave make-short` writes the link today).

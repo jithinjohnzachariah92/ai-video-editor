@@ -87,6 +87,12 @@ describe("render supervisor", () => {
     expect(woke).toHaveLength(1);
   });
 
+  it("leaves test renders alone (no resume, no notice)", async () => {
+    writeRun(home, "20261127T094000Z-aaaa", { type: "run_interrupted", reason: "SIGTERM" }, { purpose: "test" });
+    await supervisor.checkAll();
+    expect([resumed, woke, notices].map((x) => x.length)).toEqual([0, 0, 0]);
+  });
+
   it("does nothing for user stops, and records old runs silently", async () => {
     writeRun(home, "20261127T093000Z-ffff", { type: "run_failed", stopped: true });
     await supervisor.checkAll();

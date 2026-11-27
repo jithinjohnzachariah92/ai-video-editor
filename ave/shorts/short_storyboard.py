@@ -1,6 +1,6 @@
 """Build a vertical short's storyboard from its parent route video and a proposal.
 
-The short is its own project, linked by "parent", re-cut from the original clips (not the rendered
+The short is its own project, linked to its long video in project.json (short_identity), re-cut from the original clips (not the rendered
 long video) so maps are drawn for the vertical frame and text is laid out for it. Places and legs are
 copied whole, so map shots still show "stop n of N" for the full route.
 
@@ -40,6 +40,13 @@ def _scenes_for(scenes, budget):
     picked = _pick_evenly(scenes, count)
     each = budget / len(picked)
     return [_scene(s, each) for s in picked]
+
+
+def short_identity(parent_name, proposal):
+    """What goes in the short's project.json (ave/project_meta.py): the link to its long video."""
+    return {"parent": parent_name,
+            "short": {"proposal": proposal["id"], "kind": proposal["kind"], "legs": proposal["legs"],
+                      "title": proposal["title"]}}
 
 
 def build_short_storyboard(parent, parent_name, proposal, name, style, map_area=None):
@@ -90,10 +97,6 @@ def build_short_storyboard(parent, parent_name, proposal, name, style, map_area=
         "captions": "none",
         "audio": copy.deepcopy(parent.get("audio") or {"mode": "original"}),
         "fade_in": 0.2, "fade_out": 0.8,
-        "parent": parent_name,
-        "kind": "short",
-        "short": {"proposal": proposal["id"], "kind": proposal["kind"], "legs": proposal["legs"],
-                  "title": proposal["title"]},
         "places": copy.deepcopy(parent.get("places") or {}),
         "legs": copy.deepcopy(parent.get("legs") or []),
         "shots": shots,

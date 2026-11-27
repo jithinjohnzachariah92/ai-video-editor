@@ -39,6 +39,8 @@ export interface RunSummary {
   shotsTotal: number | null;
   currentStage: string | null;
   outputs: { kind: string; path: string }[];
+  /** "test" for previews (`ave render --test`), "final" otherwise. */
+  purpose: "final" | "test";
   /** Process id from run_started (for liveness and Stop). */
   pid: number | null;
   /** Run id this one resumes, when it was restarted after an interruption. */
@@ -106,6 +108,7 @@ export const summarizeRun = (events: RunEvent[]): RunSummary | null => {
     outputs: events
       .filter((e) => e.type === "output" && typeof e.path === "string")
       .map((e) => ({ kind: String(e.kind ?? "file"), path: String(e.path) })),
+    purpose: started?.purpose === "test" ? "test" : "final",
     pid: typeof started?.pid === "number" ? started.pid : null,
     resumeOf: typeof started?.resume_of === "string" ? started.resume_of : null,
     encodedShots: encoded.length,

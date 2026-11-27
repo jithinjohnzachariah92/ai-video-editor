@@ -1,11 +1,12 @@
 """`ave new <name> [--format vertical|landscape|square] [--idea <id>]` - create projects/<name>/storyboard.json.
 
-`--idea` records which suggested idea (projects/_ideas/ideas.json) the project was started from, so the
-studio links the two whatever the project is called.
+`--idea` records which suggested idea (projects/_ideas/ideas.json) the project was started from, in
+projects/<name>/project.json (see ave/project_meta.py), so the studio links the two whatever it's called.
 """
 import json
 
 from ave.process_runner import log
+from ave.project_meta import update_meta
 from ave.workspace_paths import OUTPUT_SIZES, PROJECTS
 
 HELP = "create a project with a storyboard template"
@@ -46,7 +47,7 @@ def run_command(args):
         raise SystemExit(f"exists: {path} (use --force)")
     storyboard = dict(STORYBOARD_TEMPLATE, name=args.name, format=args.format,
                       style="default_reel" if args.format == "vertical" else "default_youtube")
-    if args.idea:
-        storyboard["idea"] = args.idea
     path.write_text(json.dumps(storyboard, indent=1))
+    if args.idea:
+        update_meta(project, idea=args.idea)
     log(str(path))

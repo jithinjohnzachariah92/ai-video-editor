@@ -86,13 +86,16 @@ class DetachTests(unittest.TestCase):
         from ave.commands import render_video
         with tempfile.TemporaryDirectory() as d:
             job = SimpleNamespace(working_dir=Path(d), storyboard_path=Path(d) / "storyboard.json", name="reel")
-            args = SimpleNamespace(out=None, resume_of="20261127T090301Z-cb10")
+            args = SimpleNamespace(out=None, resume_of="20261127T090301Z-cb10", test=True, shots="2-5")
             with mock.patch.object(render_video.subprocess, "Popen") as popen:
                 run_id, log_path = render_video.detach(job, args)
             argv = popen.call_args.args[0]
             kwargs = popen.call_args.kwargs
             self.assertEqual(argv[1:5], ["-m", "ave", "render", str(job.storyboard_path)])
-            self.assertEqual(argv[-2:], ["--resume-of", "20261127T090301Z-cb10"])
+            pairs = dict(zip(argv, argv[1:]))
+            self.assertEqual(pairs["--resume-of"], "20261127T090301Z-cb10")
+            self.assertIn("--test", argv)                                     # a detached test stays a test
+            self.assertEqual(pairs["--shots"], "2-5")
             self.assertTrue(kwargs["start_new_session"])
             self.assertEqual(kwargs["env"]["AVE_RUN_ID"], run_id)
             self.assertEqual(log_path, Path(d) / "logs" / f"render-{run_id}.log")

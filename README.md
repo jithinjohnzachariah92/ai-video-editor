@@ -61,9 +61,12 @@ in your environment, exit, run `/logout` if needed, and use `bin/start-agent`.
 ## Creator studio (web app, in progress)
 A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start-agent` starts it for you.
 
-- **Projects page:** every project with its last render, live run status and working-file size, shorts
-  grouped under the long video they came from, free disk space; create a project (optionally with a first
-  brief for the agent); clear or archive a project's working files.
+- **Projects page:** grouped by stage: **Ready to publish** (final 4K renders you approved), **In progress**
+  (drafts, renders running, renders awaiting your approval), and folded **Tests & scratch** and **Archived**.
+  Shorts sit under their long video. Get video ideas, or create a project (optionally with a first brief).
+- **Approval for YouTube:** on a project, watch the final render and click **Approve for YouTube**; a new
+  render or a storyboard edit needs approving again. Test renders (`ave render --test`) stay in the
+  project's working files and never reach `export/`.
 - **Project page:** chat with the agent and watch each step it takes (commands, file edits, results);
   **Allow / Deny** cards when it wants to do something that isn't pre-approved; **Stop**; quick replies such
   as *Approve storyboard*; live render progress shot by shot; the latest video, its frame check and the

@@ -52,7 +52,7 @@ export const topicFiles = (key: string): Partial<Record<Topic, string[]>> => {
   }
   const dir = join(projects, key);
   return {
-    storyboard: [join(dir, "storyboard.json")],
+    storyboard: [join(dir, "storyboard.json"), join(dir, "project.json")],
     renders: [`dir:${join(dir, "renders")}`],
     proposals: [join(dir, "shorts_proposals.json")],
     // other projects appear, change or render (the Shorts card lists the ones linked to this one)
@@ -76,7 +76,8 @@ const dirNames = async (dir: string): Promise<string[]> =>
 const othersStamp = async (projectsDir: string, self?: string): Promise<string> => {
   const names = (await dirNames(projectsDir)).filter((n) => !n.startsWith(".") && !n.startsWith("_") && n !== self);
   const stamps = await Promise.all(names.map(async (n) =>
-    `${n}=${await fileStamp(join(projectsDir, n, "storyboard.json"))}/${await fileStamp(join(projectsDir, n, "renders"))}`));
+    `${n}=${await fileStamp(join(projectsDir, n, "storyboard.json"))}/${await fileStamp(join(projectsDir, n, "project.json"))}` +
+    `/${await fileStamp(join(projectsDir, n, "renders"))}`));
   return stamps.join(",");
 };
 

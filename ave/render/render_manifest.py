@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import ave
 from ave.ffmpeg_capabilities import chosen_encoder
 from ave.process_runner import short_hash
+from ave.project_meta import load_meta, project_kind
 from ave.render.chapters import build_chapters
 from ave.workspace_paths import REPO_ROOT
 
@@ -33,7 +34,7 @@ def techniques(job, shots, total, text_events):
     audio = job.storyboard.get("audio") or {}
     return {
         "format": job.output_format,
-        "kind": job.storyboard.get("kind", "short" if job.storyboard.get("parent") else "video"),
+        "kind": project_kind(load_meta(job.project_dir, job.storyboard)),
         "duration_s": round(total, 2),
         "shot_count": len(shots),
         "avg_shot_s": round(total / count, 2),
@@ -59,11 +60,15 @@ def chapters(job, shots, total):
     return build_chapters(job.storyboard, [s.start for s in shots], total)
 
 
-def write_manifest(job, shots, total, text_events, out_path, run_id, render_seconds, check_summary=None):
+def write_manifest(job, shots, total, text_events, out_path, run_id, render_seconds, check_summary=None,
+                   purpose="final", folder=None):
+    """purpose: "final" (a full render, kept in projects/<name>/renders/) or "test" (a preview, kept with the
+    test video in _working/<name>/tests/ so it never counts as a deliverable)."""
     storyboard_on_disk = json.loads(job.storyboard_path.read_text())
     manifest = {
         "name": job.name,
         "run_id": run_id,
+        "purpose": purpose,
         "rendered_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "toolkit": {"version": ave.__version__, "git_commit": _git_commit()},
         "output": {"path": str(out_path), **(check_summary or {})},
@@ -71,7 +76,7 @@ def write_manifest(job, shots, total, text_events, out_path, run_id, render_seco
                    "encoder": chosen_encoder(), "seconds": round(render_seconds, 1)},
         "storyboard_hash": short_hash(storyboard_on_disk),
         "style": {"name": job.style.get("name"), "hash": short_hash(job.style)},
-        "parent": job.storyboard.get("parent"),
+        "parent": load_meta(job.project_dir, job.storyboard).get("parent"),
         "techniques": techniques(job, shots, total, text_events),
         "chapters": chapters(job, shots, total),
         "shots": [{"index": s.index, "clip": s.info["name"], "in": s.source_in, "length": round(s.length, 3),
@@ -79,7 +84,7 @@ def write_manifest(job, shots, total, text_events, out_path, run_id, render_seco
                    "text": [t.get("text") for t in s.spec.get("text") or []]} for s in shots],
         "storyboard": storyboard_on_disk,
     }
-    folder = job.project_dir / "renders"
+    folder = folder or job.project_dir / "renders"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{run_id or 'render'}.manifest.json"
     path.write_text(json.dumps(manifest, indent=1, default=str))

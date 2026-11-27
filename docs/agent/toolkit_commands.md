@@ -7,7 +7,9 @@ bin/ave style reference/*.mp4 --name <style> # pacing, palette, loudness + draft
 bin/ave transcribe <clip> [--lang en]        # word timestamps (whisper.cpp)
 bin/ave speech <clip>                        # speech intervals (VAD)
 bin/ave new <name> --format vertical|landscape|square [--idea <id>]
-bin/ave render <name> [--detach]             # project name or storyboard.json; --detach for full renders
+bin/ave render <name> [--detach]             # final render to export/ (--detach for full renders)
+bin/ave render <name> --test [--shots 3-17]  # preview to _working/<name>/tests/ (not a deliverable)
+bin/ave mark <name> test|video               # what a project is for (studio: Tests & scratch vs videos)
 bin/ave migrate-workspace [--dry-run]        # move caches from the old layout into _working/
 bin/ave check <name>.mp4                     # file in export/ or any path: resolution, bitrate, loudness, frame sheet
 bin/ave ideas --file - <<'IDEAS' ... IDEAS   # save video ideas (JSON on stdin) for the studio's Ideas page

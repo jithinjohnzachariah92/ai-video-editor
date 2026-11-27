@@ -52,7 +52,8 @@ describe("project families", () => {
       { kind: "story", title: "no id, skipped" },
     ] }));
     write(join(home, "projects/lights__reel_b/storyboard.json"), JSON.stringify({ format: "vertical", parent: "lights", kind: "short", short: { proposal: "reel_b" }, shots: [] }));
-    write(join(home, "projects/mums_day/storyboard.json"), JSON.stringify({ format: "landscape", idea: "lights_route", shots: [] }));
+    write(join(home, "projects/mums_day/storyboard.json"), JSON.stringify({ format: "landscape", shots: [] }));
+    write(join(home, "projects/mums_day/project.json"), JSON.stringify({ idea: "lights_route" }));      // new home of identity
     write(join(home, "projects/orphan_short/storyboard.json"), JSON.stringify({ format: "vertical", parent: "deleted_video", shots: [] }));
     write(join(home, "projects/other/storyboard.json"), JSON.stringify({ format: "vertical", shots: [] }));
   });

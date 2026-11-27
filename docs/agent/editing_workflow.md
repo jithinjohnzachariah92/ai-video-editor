@@ -4,10 +4,13 @@
 2. **Scan** - `ave scan "<folder>" --speech`. Open the `sheet_XX.jpg` images and actually look at them. Note the strongest shots, HDR clips, talking clips, GPS order.
 3. **Style** - if `reference/` has videos: `ave style reference/* --name <style>`, open the `*.sheet.jpg` files, then edit `styles/<style>.json` by eye: fonts (only those in `fonts/` or installed on the Mac), caption colours, size, position, words per chunk, pacing, grade. Show the user the style sheet and wait for OK.
 4. **Storyboard** - `ave new <name>`, then write `storyboard.json` (see `storyboard_format.md`). Present it as a short table: # / clip / in / length / on-screen text / why. Wait for "OK".
-5. **Render** - short tests (a few shots): `bin/ave render <name>` and wait. Full renders: `bin/ave render <name> --detach`
-   (see "Long renders" below). Then open `export/<name>.check.jpg` in the media workspace and look at it: text
+5. **Render** - previews: `bin/ave render <name> --test [--shots 3-17]` and wait. They go to the project's
+   working files (`_working/<name>/tests/`), never to `export/`, and never need a separate project: don't
+   create "<name>_test" projects. The final render: `bin/ave render <name> --detach` (see "Long renders"). Then open `export/<name>.check.jpg` in the media workspace and look at it: text
    inside the frame, no cut-off words, no black frames, faces not cropped, colours not washed out.
 6. **Deliver** - file path, length, size, loudness, plus suggested title, description, chapters, tags and a thumbnail frame.
+   Then ask the user to watch it and, if they're happy, click **Approve for YouTube** in the studio. Only the
+   user approves: never say a video is approved or ready to publish unless the studio shows it approved.
 
 ## Status updates
 

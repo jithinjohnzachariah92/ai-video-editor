@@ -11,7 +11,8 @@ from ave.maps.map_area_fit import fit_map_area
 from ave.maps.osm_download import osm_area
 from ave.process_runner import log
 from ave.render.storyboard_job import find_storyboard
-from ave.shorts.short_storyboard import build_short_storyboard
+from ave.project_meta import update_meta
+from ave.shorts.short_storyboard import build_short_storyboard, short_identity
 from ave.style_sheets import find_style_file
 from ave.workspace_paths import OUTPUT_SIZES, PROJECTS, project_working_dir
 
@@ -59,6 +60,7 @@ def run_command(args):
         storyboard["map_area"] = area
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(storyboard, indent=1))
+    update_meta(out.parent, **short_identity(parent_name, proposal))
     seconds = sum(float(s.get("dur", 0)) for s in storyboard["shots"])
     log(f"{name}: {len(storyboard['shots'])} shots, ~{seconds:.0f}s, style {storyboard['style']} -> {out}")
     run_events.emit("short_created", project=name, parent=parent_name, proposal=proposal["id"],

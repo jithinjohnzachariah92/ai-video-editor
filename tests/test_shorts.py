@@ -61,11 +61,14 @@ class ShortStoryboardTests(unittest.TestCase):
 
     def test_linked_vertical_storyboard(self):
         sb = self.build("reel", [1], 30)
-        self.assertEqual((sb["format"], sb["parent"], sb["kind"], sb["style"]), ("vertical", "trip", "short", "trip_short"))
+        self.assertEqual((sb["format"], sb["style"]), ("vertical", "trip_short"))
+        self.assertNotIn("parent", sb)                          # identity lives in project.json, not the storyboard
         self.assertEqual(sb["legs"], LEGS)                     # full route: "stop n of N" stays right
         self.assertEqual(sb["places"], PLACES)
         self.assertEqual(sb["map_area"], [51.4, -0.2, 51.6, 0.0])
-        self.assertEqual(sb["short"]["legs"], [1])
+        from ave.shorts.short_storyboard import short_identity
+        identity = short_identity("trip", {"id": "reel_x", "kind": "reel", "legs": [1], "title": "T"})
+        self.assertEqual((identity["parent"], identity["short"]["proposal"], identity["short"]["legs"]), ("trip", "reel_x", [1]))
 
     def test_reel_layout_and_length(self):
         sb = self.build("reel", [1], 30)

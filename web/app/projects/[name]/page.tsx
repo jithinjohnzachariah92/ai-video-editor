@@ -5,6 +5,11 @@ import { notFound } from "next/navigation";
 
 import { AskAgentButton } from "@/components/AskAgentButton";
 import { ProjectConsole } from "@/components/ProjectConsole";
+import { ApprovalControl, PurposeControl } from "@/components/ProjectControls";
+import { STAGE_LABELS } from "@/lib/projectStage";
+import { getDb } from "@/server/db/client";
+import { approvedRunId } from "@/server/publishing/publishApproval";
+import { stageOf } from "@/server/workspace/projectStages";
 import { StorageActions } from "@/components/StorageActions";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { readConversation } from "@/server/agent/conversationLog";
@@ -103,6 +108,9 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
   const [shots, everyone, proposals] = await Promise.all([readShots(name), listProjects(), loadShortProposals(name)]);
   const shorts = everyone.filter((p) => p.parent === name);
   const chapters = project.lastRender?.chapters ?? [];
+  const approved = approvedRunId(getDb(), name);
+  const stage = stageOf(project, approved);
+  const testVideo = project.lastTest?.outputPath ? toMediaUrl(project.lastTest.outputPath) : null;
   const video = project.lastRender?.outputPath ? toMediaUrl(project.lastRender.outputPath) : null;
   const sheet = project.lastRender?.outputPath ? toMediaUrl(project.lastRender.outputPath.replace(/\.mp4$/, ".check.jpg")) : null;
 
@@ -113,12 +121,14 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
         {project.parent && <><Link href={`/projects/${encodeURIComponent(project.parent)}`}>{project.parent}</Link> / </>}
         <strong>{project.title}</strong>
         {project.kind === "short" && <span className="badge short">short</span>}
+        <span className={`badge stage-${stage.stage}`}>{STAGE_LABELS[stage.stage]}</span>
+        <PurposeControl project={name} purpose={project.purpose} />
       </div>
       <div className="project-grid">
         <ProjectConsole project={name} initialEvents={readConversation(name)} initialBusy={agentRunner().isBusy(name)} />
         <aside className="side">
           <div className="card">
-            <h2>Latest render</h2>
+            <h2>Final render</h2>
             {video ? (
               <>
                 <video className={`player ${project.format === "vertical" ? "player-vertical" : ""}`} src={video} controls preload="metadata" />
@@ -129,7 +139,16 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
                 </div>
                 {sheet && <details><summary className="muted small">frame check</summary><img className="sheet" src={sheet} alt="Frame check" /></details>}
               </>
-            ) : <p className="muted">No render with a manifest yet. Ask the agent to render, or re-render an older project.</p>}
+            ) : project.hasLegacyExport
+              ? <p className="muted">This video was rendered before render records existed. Ask the agent to re-render it to review and approve it here.</p>
+              : <p className="muted">No final render yet. Test renders appear below; the final one goes to export/.</p>}
+            {project.lastRender && (
+              <>
+                {stage.notes.includes("edited_since_render") && <p className="muted small">The storyboard changed after this render: render again to approve.</p>}
+                {stage.notes.includes("approval_outdated") && <p className="muted small">You approved an earlier render; this one needs approving.</p>}
+                <ApprovalControl project={name} runId={project.lastRender.runId} approved={stage.stage === "ready"} canApprove={stage.canApprove} />
+              </>
+            )}
             {chapters.length > 0 && (
               <details>
                 <summary className="muted small">{chapters.length} chapters (YouTube timestamps)</summary>
@@ -139,6 +158,13 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
               </details>
             )}
           </div>
+          {project.lastTest && testVideo && (
+            <details className="card">
+              <summary><h2 className="inline">Latest test render <span className="muted small">{project.lastTest.durationSeconds?.toFixed(1)}s · not for publishing</span></h2></summary>
+              <video className={`player ${project.format === "vertical" ? "player-vertical" : ""}`} src={testVideo} controls preload="none" />
+              <p className="muted small">Previews live in this project's working files and are cleared with them.</p>
+            </details>
+          )}
           {project.kind === "video" && (project.hasRoute || shorts.length > 0) && (
             <ShortsCard project={project} shorts={shorts} proposals={proposals} />
           )}

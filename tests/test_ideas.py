@@ -73,5 +73,6 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(new_project, "PROJECTS", Path(d)):
             new_project.run_command(SimpleNamespace(name="mums_day", format="landscape", force=False, idea="lights_route"))
             new_project.run_command(SimpleNamespace(name="plain", format="vertical", force=False, idea=None))
-            self.assertEqual(json.loads((Path(d) / "mums_day" / "storyboard.json").read_text())["idea"], "lights_route")
-            self.assertNotIn("idea", json.loads((Path(d) / "plain" / "storyboard.json").read_text()))
+            self.assertEqual(json.loads((Path(d) / "mums_day" / "project.json").read_text())["idea"], "lights_route")
+            self.assertNotIn("idea", json.loads((Path(d) / "mums_day" / "storyboard.json").read_text()))
+            self.assertFalse((Path(d) / "plain" / "project.json").exists())

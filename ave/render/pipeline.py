@@ -29,7 +29,7 @@ class RenderResult:
     render_seconds: float
 
 
-def render_storyboard(storyboard_arg, out_path=None):
+def render_storyboard(storyboard_arg, out_path=None, prune_cache=True):
     started = time.time()
     job = load_render_job(storyboard_arg) if not isinstance(storyboard_arg, RenderJob) else storyboard_arg
     with run_events.stage("route_maps"):
@@ -48,7 +48,7 @@ def render_storyboard(storyboard_arg, out_path=None):
     with run_events.stage("audio"):
         audio = build_audio_track(job, shots, total)
     with run_events.stage("export"):
-        out = export_video(job, segments, audio, out_path)
+        out = export_video(job, segments, audio, out_path, prune=prune_cache)
     log(f"exported: {out}")
     run_events.emit("output", kind="video", path=str(out))
     return RenderResult(job, shots, total, events, out, time.time() - started)
