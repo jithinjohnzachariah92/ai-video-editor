@@ -1,10 +1,34 @@
 """Per-shot on/off envelope for the music bed.
 
-A shot with `"music": false` silences the bed under it (e.g. talking to camera); shots default to
-music on. The bed fades out at the end of the last music shot and fades back in at the start of the
-next one, so the ramps sit under the music shots and talking shots start and end clean.
+A shot's "music" setting: true (default) = bed under the whole shot; false = no bed (talking);
+"pauses" = bed only in pauses of at least MIN_PAUSE_SECONDS between speech. The bed fades out at the
+end of a music run and back in at the start of the next, so the ramps sit inside the music parts and
+speech starts and ends clean.
 """
 MUSIC_SHOT_FADE_SECONDS = 0.8
+MIN_PAUSE_SECONDS = 2.0
+
+
+def pause_spans(shot_start, shot_samples, speech, sample_rate, min_pause=MIN_PAUSE_SECONDS):
+    """Timeline spans [(start, end, music_on), ...] for a "pauses" shot.
+
+    speech: [[start_s, end_s], ...] relative to the shot (already padded by the detector)."""
+    spans, cursor = [], 0
+    min_gap = int(min_pause * sample_rate)
+    for a, b in sorted(speech):
+        a = max(0, min(shot_samples, int(round(a * sample_rate))))
+        b = max(0, min(shot_samples, int(round(b * sample_rate))))
+        if a - cursor >= min_gap:
+            spans.append((shot_start + cursor, shot_start + a, True))
+            spans.append((shot_start + a, shot_start + max(a, b), False))
+        else:
+            spans.append((shot_start + cursor, shot_start + max(cursor, b), False))
+        cursor = max(cursor, b)
+    if shot_samples - cursor >= min_gap:
+        spans.append((shot_start + cursor, shot_start + shot_samples, True))
+    elif cursor < shot_samples:
+        spans.append((shot_start + cursor, shot_start + shot_samples, False))
+    return spans
 
 
 def music_runs(spans):

@@ -36,6 +36,16 @@
   which long video a short belongs to live in `projects/<name>/project.json`, written only by `ave new
   --idea`, `ave make-short` and `ave mark`. Rewrite storyboards freely; never write project.json by hand.
   Shorts: see `docs/agent/shorts_from_long_videos.md`.
+- **Music cues:** `"audio": {..., "cues": [{"music": "happy_tune.wav", "start": 0, "end": 28, "db": -10,
+  "fade_out": 1.5}, {"music": "happy_tune.wav", "start": -30, "end": "end", "in": 16.6, "db": -26,
+  "gain": [[25, -26], [27, -11]]}]}` places a track over a stretch of the timeline on top of the music bed
+  (intro/outro tunes). `start`/`end` in output seconds (`"end"` = the end, negative = before it), `in` =
+  offset into the file, `gain` = dB keyframes from the cue start. Code: `ave/audio/music_cues.py`.
+- **Signature:** `"signature": {"letters": "styles/branding/<name>_letters.png", "dots": ".../<name>_dots.png",
+  "duration": 5.0, "x": 0.68, "y": 0.5, "height": 0.42, "end_card": 1.2}` animates the creator's signature
+  (transparent PNG layers) over the last seconds, ending on it alone. Only the shots it overlaps are
+  re-encoded. Code: `ave/video/signature_animation.py`. An original tune can be made with
+  `scripts/make_happy_tune.py` (no samples, deterministic).
 - **Keyframes (camera moves):** a shot's `"keyframes"` list animates zoom / pan / tilt:
   `[{"t": 0, "zoom": 1.0, "crop_x": 0.3}, {"t": 2.0, "zoom": 1.25, "crop_x": 0.6, "ease": "out"}]`.
   `t` = seconds from the shot start; missing values carry over; `ease` (`linear`|`in`|`out`|`in_out`,

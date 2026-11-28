@@ -69,17 +69,44 @@ def segment_filtergraph(job, shot, shot_count, dip_seconds, transforms_name=None
 
 @dataclass
 class SegmentPlan:
-    """One shot's 4K segment: how to encode it and where it lands (cached when `out` exists)."""
+    """One shot's 4K segment: how to encode it and where it lands (cached when `out` exists).
+    `overlay` = (path, offset_seconds) of a transparent animation composited over the shot, or None."""
     shot: object
     graph: str
     out: Path
+    overlay: tuple = None
 
     @property
     def cached(self):
         return self.out.exists()
 
+    def ffmpeg_args(self):
+        """Inputs + filter arguments for this segment's ffmpeg command."""
+        args = _source_input_args(self.shot)
+        if not self.overlay:
+            return args + ["-vf", self.graph]
+        path, offset = self.overlay
+        if offset < 0:                       # shot starts after the animation began: skip into it
+            args += ["-ss", f"{-offset:.3f}", "-i", str(path)]
+            shift = 0.0
+        else:
+            args += ["-i", str(path)]
+            shift = offset
+        graph = (f"[0:v]{self.graph}[base];[1:v]format=rgba,setpts=PTS-STARTPTS+{shift:.3f}/TB[art];"
+                 f"[base][art]overlay=0:0:eof_action=pass:format=auto,format=yuv420p[v]")
+        return args + ["-filter_complex", graph, "-map", "[v]"]
 
-def plan_segments(job, shots, text_events):
+
+def signature_overlay(signature, shot):
+    """(path, offset) when the signature animation overlaps this shot, else None."""
+    if not signature:
+        return None
+    if shot.start + shot.length <= signature.start or shot.start >= signature.start + signature.duration:
+        return None
+    return signature.path, signature.start - shot.start
+
+
+def plan_segments(job, shots, text_events, signature=None):
     """Every shot's segment, with its cache key computed up front, so the caller knows what is new.
     Runs stabilisation analysis (cached, small) because its result is part of the picture."""
     job.segments_dir.mkdir(parents=True, exist_ok=True)
@@ -99,17 +126,19 @@ def plan_segments(job, shots, text_events):
         has_text = write_ass_window(ass_path, header, text_events, shot.start, shot.start + shot.length)
         if has_text:
             graph += f",subtitles=filename={ass_name}:fontsdir='{fonts_dir}'"
+        overlay = signature_overlay(signature, shot)
         cache_key = short_hash([graph, ass_path.read_text() if has_text else "", shot.source_in,
-                                shot.frames, shot.info["path"], encoder_args])
-        plans.append(SegmentPlan(shot, graph, job.segments_dir / f"{shot.index:03d}_{cache_key}.mp4"))
+                                shot.frames, shot.info["path"], encoder_args,
+                                [overlay[0].name, round(overlay[1], 3)] if overlay else None])
+        plans.append(SegmentPlan(shot, graph, job.segments_dir / f"{shot.index:03d}_{cache_key}.mp4", overlay))
     for old in job.segments_dir.glob("stab_*.trf"):
         if old.name not in transforms_used:
             remove_file(old)
     return plans
 
 
-def render_video_segments(job, shots, text_events):
-    plans = plan_segments(job, shots, text_events)
+def render_video_segments(job, shots, text_events, signature=None):
+    plans = plan_segments(job, shots, text_events, signature)
     new_seconds = sum(p.shot.length for p in plans if not p.cached)
     needed, free = check_render_space(job.working_dir, new_seconds, sum(p.shot.length for p in plans), job.codec)
     run_events.emit("disk_check", needed_bytes=needed, free_bytes=free, new_seconds=round(new_seconds, 2),
@@ -128,7 +157,7 @@ def render_video_segments(job, shots, text_events):
         run_events.emit("shot_started", **shot_event, source_in=shot.source_in)
         shot_started = time.time()
         tmp = plan.out.with_suffix(".tmp.mp4")
-        run(["ffmpeg", "-y", "-v", "error"] + _source_input_args(shot) + ["-vf", plan.graph, "-frames:v", str(shot.frames),
+        run(["ffmpeg", "-y", "-v", "error"] + plan.ffmpeg_args() + ["-frames:v", str(shot.frames),
              "-an", "-map_metadata", "-1"] + encoder_args + ["-r", str(job.fps), tmp.name], cwd=job.segments_dir)
         tmp.rename(plan.out)
         run_events.emit("shot_finished", **shot_event, cached=False, seconds=round(time.time() - shot_started, 2))
