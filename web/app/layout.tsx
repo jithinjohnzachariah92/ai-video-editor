@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +20,7 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
           <Link href="/">Projects</Link>
           <Link href="/ideas">Ideas</Link>
           <Link href="/playbook">Playbook</Link>
-          <Link href="/youtube">YouTube account</Link>
+          <Link href={YOUTUBE_ACCOUNT_PATH}>YouTube account</Link>
         </nav>
         <span className="muted">AI Video Editor · local</span>
       </header>

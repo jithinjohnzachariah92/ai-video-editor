@@ -6,6 +6,7 @@ import { ProjectConsole } from "@/components/ProjectConsole";
 import { ProjectStream } from "@/components/ProjectStream";
 import { YouTubeCard } from "@/components/YouTubeCard";
 import { hasYouTubePage, STAGE_LABELS } from "@/lib/projectStage";
+import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { conversation } from "@/server/agent/conversations";
 import { readConversation } from "@/server/agent/conversationLog";
@@ -99,7 +100,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
       {crumbs}
       {!readiness.connected && (
         <div className="banner warn-banner">
-          YouTube isn&apos;t connected. <Link href="/youtube">Connect your channel</Link> to upload; you can prepare and approve the package meanwhile.
+          YouTube isn&apos;t connected. <Link href={YOUTUBE_ACCOUNT_PATH}>Connect your channel</Link> to upload; you can prepare and approve the package meanwhile.
         </div>
       )}
       <ProjectStream project={name} scope="youtube">
