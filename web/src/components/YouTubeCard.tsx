@@ -6,16 +6,17 @@
  * the readiness check); this card only shows the result and the next step.
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
 import { AskAgentButton } from "@/components/AskAgentButton";
+import { useStreamEvents } from "@/components/ProjectStream";
+import { sendPercent, studioUrl, timeLeft, uploadPhase, type UploadPhase, type UploadView } from "@/lib/uploadView";
 import type { YouTubePackage } from "@/server/youtube/packageFiles";
 
-/** What the card asks the agent for; the how lives in docs/agent/packaging_for_youtube.md. */
+/** What the card asks the YouTube chat for; the how lives in docs/agent/packaging_for_youtube.md. */
 const prepareMessage = (project: string, update: boolean) =>
-  `${update ? "Update" : "Prepare"} the YouTube package for ${project} for its current final render, following ` +
-  "docs/agent/packaging_for_youtube.md and my playbook: thumbnail options with bin/ave thumbnails, then the title, " +
-  `description, tags and the rest saved with bin/ave package ${project} --file -. Tell me what you chose and why.`;
+  `${update ? "Update" : "Prepare"} the YouTube package for ${project} for its current final render: thumbnail options, ` +
+  "then the title, description, tags and the rest. Tell me what you chose and why.";
 
 const CATEGORIES: Record<string, string> = {
   "19": "Travel & Events", "22": "People & Blogs", "26": "Howto & Style", "24": "Entertainment", "27": "Education",
@@ -23,17 +24,24 @@ const CATEGORIES: Record<string, string> = {
   "2": "Autos & Vehicles", "20": "Gaming", "23": "Comedy", "25": "News & Politics", "29": "Nonprofits & Activism",
 };
 
-export interface UploadView {
-  id: number;
-  runId: string;
-  status: "uploading" | "done" | "failed" | "cancelled";
-  bytesSent: number;
-  totalBytes: number;
-  youtubeId: string | null;
-  error: string | null;
-  thumbnailStatus: string;
-  thumbnailError: string | null;
-}
+/** A desktop notification that opens `url` when clicked (only if the creator allowed notifications). */
+const notify = (title: string, body: string, url?: string) => {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const n = new Notification(title, { body });
+  if (url) n.onclick = () => { window.open(url, "_blank", "noopener"); n.close(); };
+};
+
+/** Speed and time left from the last few progress readings (bytes, ms). */
+const estimate = (samples: { bytes: number; at: number }[], total: number): string => {
+  if (samples.length < 2) return "";
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  const rate = (last.bytes - first.bytes) / ((last.at - first.at) / 1000);
+  if (!(rate > 0)) return "";
+  const seconds = (total - last.bytes) / rate;
+  const left = seconds < 90 ? `${Math.ceil(seconds)} s left` : `${Math.ceil(seconds / 60)} min left`;
+  return `${(rate / 1024 ** 2).toFixed(1)} MB/s · ${left}`;
+};
 
 interface Props {
   project: string;
@@ -63,6 +71,7 @@ export const YouTubeCard = (props: Props) => {
   const [draft, setDraft] = useState<YouTubePackage | null>(props.pkg);
   const [tagsText, setTagsText] = useState((props.pkg?.tags ?? []).join(", "));
   const [upload, setUpload] = useState<UploadView | null>(props.upload);
+  const samples = useRef<{ bytes: number; at: number }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,18 +88,29 @@ export const YouTubeCard = (props: Props) => {
     }
   };
 
-  // while an upload runs, follow its progress
-  const poll = useCallback(async () => {
-    const data = (await send(`${api}/upload`, "GET").catch(() => null)) as { upload: UploadView | null } | null;
-    if (!data) return;
-    setUpload(data.upload);
-    if (data.upload?.status !== "uploading") router.refresh();
-  }, [api, router]);
-  useEffect(() => {
-    if (upload?.status !== "uploading") return;
-    const id = setInterval(() => void poll(), 2000);
-    return () => clearInterval(id);
-  }, [upload?.status, poll]);
+  // The server announces every change to the upload (bytes sent, done, YouTube's processing): re-read it,
+  // and tell the creator when a phase ends, even if this tab is in the background.
+  useStreamEvents((event) => {
+    if (event.kind !== "upload") return;
+    void send(`${api}/upload`, "GET").then((data) => {
+      const next = (data as { upload: UploadView | null }).upload;
+      const before: UploadPhase | null = upload ? uploadPhase(upload) : null;
+      const after: UploadPhase | null = next ? uploadPhase(next) : null;
+      if (next?.status === "uploading") {
+        samples.current = [...samples.current, { bytes: next.bytesSent, at: Date.now() }].slice(-8);
+      } else {
+        samples.current = [];
+      }
+      setUpload(next);
+      if (before === after || !next) return;
+      const url = next.youtubeId ? studioUrl(next.youtubeId) : undefined;
+      if (after === "processing") notify("Uploaded to YouTube", "YouTube is processing it now. Click to open YouTube Studio.", url);
+      if (after === "ready") notify("Ready on YouTube", "Processing finished (still private). Click to open YouTube Studio.", url);
+      if (after === "problem") notify("YouTube problem", next.processingReason ?? "See YouTube Studio.", url);
+      if (after === "stopped") notify("Upload stopped", next.error ?? "Open the studio to retry.");
+      router.refresh(); // the stage and the projects page change with the phase
+    }).catch(() => {});
+  });
 
   const save = (changes: Partial<YouTubePackage>) => act(async () => {
     if (!draft) return;
@@ -104,13 +124,16 @@ export const YouTubeCard = (props: Props) => {
       <div className="card">
         <h2>Package and upload</h2>
         <p className="muted">No package yet: the agent writes the title, description, tags and thumbnail options for you to review here.</p>
-        <AskAgentButton project={props.project} primary label="Ask the agent to prepare it" message={prepareMessage(props.project, false)} />
+        <AskAgentButton project={props.project} scope="youtube" primary label="Ask the agent to prepare it" message={prepareMessage(props.project, false)} />
         {props.blockers.length > 0 && <ul className="blockers">{props.blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
       </div>
     );
   }
 
+  const phase = upload ? uploadPhase(upload) : null;
   const done = upload?.status === "done" ? upload : null;
+  /** The bytes are on YouTube (processing, ready or a YouTube-side problem). */
+  const sent = Boolean(done);
   const uploading = upload?.status === "uploading" ? upload : null;
   const failed = upload?.status === "failed" ? upload : null;
   const canUpload = props.blockers.length === 0;
@@ -119,12 +142,29 @@ export const YouTubeCard = (props: Props) => {
     <div className="card youtube-card">
       <h2>Package and upload <span className="muted small">uploads are private</span></h2>
 
-      {done && (
-        <p>
-          <span className="badge stage-uploaded">on YouTube (private)</span>{" "}
-          <a href={`https://studio.youtube.com/video/${done.youtubeId}/edit`} target="_blank" rel="noreferrer">Open in YouTube Studio</a>
-          {done.thumbnailStatus === "failed" && <span className="error small"> · thumbnail not set: {done.thumbnailError}</span>}
-        </p>
+      {sent && upload?.youtubeId && (
+        <div className={`yt-status yt-status-${phase}`}>
+          {phase === "processing" && (
+            <>
+              <div><span className="spinner small" aria-hidden /> <strong>Uploaded.</strong> YouTube is processing it (SD, HD, then 4K and its checks)
+                {upload.processingPercent ? ` · ${upload.processingPercent}%` : ""}
+                {timeLeft(upload.processingTimeLeftMs) ? ` · ${timeLeft(upload.processingTimeLeftMs)}` : ""}</div>
+              {upload.processingPercent ? <div className="progress"><div style={{ width: `${upload.processingPercent}%` }} /></div> : null}
+            </>
+          )}
+          {phase === "unchecked" && (
+            <div>
+              <strong>Uploaded.</strong> The studio couldn&apos;t check YouTube&apos;s processing: {upload.processingReason}{" "}
+              <button type="button" className="btn small" disabled={busy}
+                onClick={() => void act(() => send(`${api}/upload/processing`, "POST"))}>Check again</button>
+            </div>
+          )}
+          {phase === "ready" && <div><span className="badge stage-uploaded">ready on YouTube (private)</span> Processing finished.</div>}
+          {phase === "problem" && <div className="error">YouTube: {upload.processingReason}</div>}
+          <a className="btn primary" href={studioUrl(upload.youtubeId)} target="_blank" rel="noreferrer">Open in YouTube Studio</a>
+          {upload.thumbnailStatus === "failed" && <p className="error small">Thumbnail not set: {upload.thumbnailError}</p>}
+          <p className="muted small">Make it public, schedule it, or change anything there; the studio's package stays as you approved it.</p>
+        </div>
       )}
 
       {!editing ? (
@@ -187,7 +227,7 @@ export const YouTubeCard = (props: Props) => {
       {!props.packageForThisRender && !done && (
         <div className="banner warn-banner">
           This package was written for an older render.{" "}
-          <AskAgentButton project={props.project} label="Ask the agent to update it" message={prepareMessage(props.project, true)} />
+          <AskAgentButton project={props.project} scope="youtube" label="Ask the agent to update it" message={prepareMessage(props.project, true)} />
         </div>
       )}
       {props.problems.length > 0 && <ul className="blockers">{props.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
@@ -207,9 +247,12 @@ export const YouTubeCard = (props: Props) => {
 
       {uploading && (
         <div className="upload-progress">
-          <span className="spinner small" aria-hidden /> Uploading {bytes(uploading.bytesSent)} of {bytes(uploading.totalBytes)}
-          {uploading.error ? <span className="muted small"> · {uploading.error}</span> : null}
-          <div className="progress"><div style={{ width: `${Math.round((uploading.bytesSent / uploading.totalBytes) * 100)}%` }} /></div>
+          <div>
+            <span className="spinner small" aria-hidden /> <strong>Uploading {sendPercent(uploading)}%</strong> · {bytes(uploading.bytesSent)} of {bytes(uploading.totalBytes)}
+            {estimate(samples.current, uploading.totalBytes) && <span className="muted small"> · {estimate(samples.current, uploading.totalBytes)}</span>}
+            {uploading.error ? <span className="muted small"> · {uploading.error}</span> : null}
+          </div>
+          <div className="progress"><div style={{ width: `${sendPercent(uploading)}%` }} /></div>
           <p className="muted small">It continues by itself after a dropped connection, sleep or a studio restart.</p>
         </div>
       )}
@@ -222,7 +265,12 @@ export const YouTubeCard = (props: Props) => {
       {!done && !uploading && (
         <div className="upload-action">
           <button type="button" className="btn primary" disabled={busy || !canUpload}
-            onClick={() => window.confirm("Upload this video to YouTube as private?") && void act(async () => { const data = await send(`${api}/upload`, "POST"); setUpload(data.upload ?? null); })}>
+            onClick={() => {
+              if (!window.confirm("Upload this video to YouTube as private?")) return;
+              // asked now, while the creator is clicking: later we tell them when YouTube is done
+              if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+              void act(async () => { const data = await send(`${api}/upload`, "POST"); setUpload(data.upload ?? null); });
+            }}>
             Upload to YouTube (private)
           </button>
           {!canUpload && <ul className="blockers muted small">{props.blockers.filter((b) => !props.problems.includes(b)).map((b) => <li key={b}>{b}</li>)}</ul>}

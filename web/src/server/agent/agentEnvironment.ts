@@ -3,10 +3,15 @@
  *
  * - API-key variables are removed so Claude Code uses the creator's claude.ai login (they outrank it).
  * - AVE_HOME points the toolkit at the media workspace.
- * - Reads, searches and the ave toolkit are pre-approved; anything else (file edits, other commands,
- *   web access) asks in the UI.
+ * - Each conversation scope (conversations.ts) gets its own profile (scopeProfile): the project chat
+ *   has the toolkit pre-approved and asks for anything else; the YouTube chat has only its typed tools
+ *   pre-approved and can't edit files or render at all, so its questions stay about the package.
  */
+import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
+
+import type { Conversation } from "@/server/agent/conversations";
 import { playbookContext } from "@/server/agent/playbook";
+import { YOUTUBE_TOOLS, youtubeToolServer, STUDIO_SERVER } from "@/server/agent/youtubeTools";
 import { mediaHome } from "@/server/workspace/paths";
 import { IDEAS_SPACE } from "@/server/workspace/projectNames";
 
@@ -34,11 +39,52 @@ const ideasContext = (): string => [
   playbookContext(),
 ].join("\n");
 
-export const studioContext = (project: string): string => project === IDEAS_SPACE ? ideasContext() : [
-  `You are running inside the Creator Studio web app for the project "${project}".`,
+const editContext = (project: string): string => [
+  `You are running inside the Creator Studio web app for the project "${project}" (the project chat).`,
   `The project's storyboard is projects/${project}/storyboard.json in the media workspace (${mediaHome()}).`,
   "The creator reads your messages in a browser and approves tool use there; keep updates short and say",
   "clearly when you are waiting for approval (style sheet, storyboard) before rendering.",
   `Render with: bin/ave render ${project}`,
+  "YouTube packaging (thumbnails, title, description, tags) has its own chat on the video's YouTube page:",
+  "if the creator asks for it here, say it's done there (Publish to YouTube on the projects page).",
   playbookContext(),
 ].join("\n");
+
+const youtubeContext = (project: string): string => [
+  `You are running inside the Creator Studio web app, in the YouTube chat of the project "${project}".`,
+  "Your job here is the video's YouTube package only: thumbnail options, title, description, tags, category,",
+  "languages and YouTube's two questions. Follow docs/agent/packaging_for_youtube.md and the playbook below.",
+  `Read what you need from the media workspace (${mediaHome()}): projects/${project}/storyboard.json, its newest`,
+  `renders/*.manifest.json (chapters), export/${project}.chapters.txt, and the playbook.`,
+  "Use your studio tools: make_thumbnails (then Read the images and judge them), save_package, choose_thumbnail.",
+  "They are the only way to write here. You can't edit the storyboard, other files or render: for those, tell",
+  "the creator to use the project chat. The creator reviews, edits and approves the package next to this chat",
+  "and uploads it (always private); you never upload.",
+  playbookContext(),
+].join("\n");
+
+export const studioContext = (c: Conversation): string =>
+  c.owner === IDEAS_SPACE ? ideasContext() : c.scope === "youtube" ? youtubeContext(c.owner) : editContext(c.owner);
+
+/** File-changing tools and renders the YouTube chat must never use (Claude Code enforces these rules). */
+const YOUTUBE_DENIED = [
+  "Write", "Edit", "NotebookEdit",
+  "Bash(bin/ave render *)", "Bash(./bin/ave render *)", "Bash(bin/ave make-short *)", "Bash(./bin/ave make-short *)",
+];
+
+export interface ScopeProfile {
+  allowedTools: string[];
+  disallowedTools: string[];
+  mcpServers?: Record<string, McpServerConfig>;
+  context: string;
+}
+
+/** Tools, limits and instructions for one conversation. */
+export const scopeProfile = (c: Conversation): ScopeProfile => c.scope === "youtube"
+  ? {
+    allowedTools: [...YOUTUBE_TOOLS],
+    disallowedTools: YOUTUBE_DENIED,
+    mcpServers: { [STUDIO_SERVER]: youtubeToolServer(c.owner) },
+    context: studioContext(c),
+  }
+  : { allowedTools: [...PRE_APPROVED_COMMANDS], disallowedTools: [], context: studioContext(c) };

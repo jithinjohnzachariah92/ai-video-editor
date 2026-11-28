@@ -2,12 +2,17 @@
 
 import { useState } from "react";
 
+import { conversationApi } from "@/components/ProjectStream";
+import type { Scope } from "@/server/agent/conversations";
+
 /**
- * A button that sends the project's agent a prepared message. Progress, approvals and the reply
- * appear in the project's chat, exactly as if the creator had typed it.
+ * A button that sends one of the project's chats a prepared message. Progress, approvals and the reply
+ * appear in that chat, exactly as if the creator had typed it.
  */
-export const AskAgentButton = ({ project, message, label, primary = false }: {
+export const AskAgentButton = ({ project, scope = "edit", message, label, primary = false }: {
   project: string;
+  /** Which of the project's chats gets the message (the one on the page the button is on). */
+  scope?: Scope;
   message: string;
   label: string;
   primary?: boolean;
@@ -19,7 +24,7 @@ export const AskAgentButton = ({ project, message, label, primary = false }: {
     setState("sending");
     setError(null);
     try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(project)}/messages`, {
+      const response = await fetch(conversationApi(project, scope, "/messages"), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: message }),
       });
       const data = (await response.json()) as { error?: string };

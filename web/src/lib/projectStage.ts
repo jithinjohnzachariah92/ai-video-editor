@@ -13,6 +13,8 @@
  *
  * Archived projects keep their stage; the page lists them separately.
  */
+import { sendPercent, uploadPhase, type UploadView } from "@/lib/uploadView";
+
 export type Stage = "test" | "draft" | "legacy" | "rendering" | "rendered" | "ready" | "uploaded";
 
 export interface StageInput {
@@ -66,11 +68,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
 export const hasYouTubePage = (stage: Stage): boolean => stage === "ready" || stage === "uploaded";
 
 /** The newest upload of the project's current render, as much as the call to action needs. */
-export interface UploadState {
-  status: "uploading" | "done" | "failed" | "cancelled";
-  bytesSent: number;
-  totalBytes: number;
-}
+export type UploadState = Pick<UploadView, "status" | "bytesSent" | "totalBytes"> & Partial<Pick<UploadView, "processing" | "processingPercent" | "processingReason">>;
 
 export interface YouTubeAction {
   label: string;
@@ -80,13 +78,19 @@ export interface YouTubeAction {
 /** What the landing page's YouTube button says for a project, or null when it has no YouTube page. */
 export const youTubeAction = (stage: Stage, upload: UploadState | null): YouTubeAction | null => {
   if (!hasYouTubePage(stage)) return null;
-  if (stage === "uploaded" || upload?.status === "done") return { label: "On YouTube", tone: "plain" };
-  if (upload?.status === "uploading") {
-    const percent = upload.totalBytes ? Math.floor((upload.bytesSent / upload.totalBytes) * 100) : 0;
-    return { label: `Uploading ${percent}%`, tone: "busy" };
+  const phase = upload ? uploadPhase({ status: upload.status, processing: upload.processing ?? null, processingReason: upload.processingReason ?? null }) : null;
+  switch (phase) {
+    case "sending": return { label: `Uploading ${sendPercent(upload!)}%`, tone: "busy" };
+    case "stopped": return { label: "Upload stopped", tone: "warn" };
+    case "processing": {
+      const percent = upload!.processingPercent;
+      return { label: `Processing on YouTube${percent ? ` ${percent}%` : ""}`, tone: "busy" };
+    }
+    case "problem": return { label: "YouTube problem", tone: "warn" };
+    case "unchecked": return { label: "On YouTube (not checked)", tone: "warn" };
+    case "ready": return { label: "On YouTube", tone: "plain" };
+    default: return stage === "uploaded" ? { label: "On YouTube", tone: "plain" } : { label: "Publish to YouTube", tone: "primary" };
   }
-  if (upload?.status === "failed") return { label: "Upload stopped", tone: "warn" };
-  return { label: "Publish to YouTube", tone: "primary" };
 };
 
 export const youTubePagePath = (project: string): string => `/projects/${encodeURIComponent(project)}/youtube`;

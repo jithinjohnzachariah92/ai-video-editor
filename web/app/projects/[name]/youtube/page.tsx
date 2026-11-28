@@ -2,10 +2,13 @@ import { join } from "node:path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ProjectPulse } from "@/components/ProjectPulse";
+import { ProjectConsole } from "@/components/ProjectConsole";
+import { ProjectStream } from "@/components/ProjectStream";
 import { YouTubeCard } from "@/components/YouTubeCard";
 import { hasYouTubePage, STAGE_LABELS } from "@/lib/projectStage";
 import { agentRunner } from "@/server/agent/agentRunner";
+import { conversation } from "@/server/agent/conversations";
+import { readConversation } from "@/server/agent/conversationLog";
 import { getDb } from "@/server/db/client";
 import { toMediaUrl } from "@/server/media/mediaFiles";
 import { approvedRunId } from "@/server/publishing/publishApproval";
@@ -15,16 +18,31 @@ import { stageOf } from "@/server/workspace/projectStages";
 import { loadProject } from "@/server/workspace/projects";
 import { readPackage, thumbnailOptions } from "@/server/youtube/packageFiles";
 import { projectReadiness } from "@/server/youtube/projectReadiness";
-import { doneUploadFor, latestUpload } from "@/server/youtube/uploadStore";
+import { currentRenderUpload, doneUploadFor, toUploadView } from "@/server/youtube/uploadStore";
 
 export const dynamic = "force-dynamic";
+
+const YOUTUBE_HINT = (
+  <>
+    This is the video&apos;s YouTube chat: thumbnails, title, description and tags. Try <em>“Prepare the YouTube package”</em>,
+    <em> “Make the title shorter”</em> or <em>“Remake thumbnail 1 with the text 13 STOPS / ONE DAY”</em>. Edits and renders
+    stay in the project chat.
+  </>
+);
+
+const YOUTUBE_REPLIES = [
+  { label: "Prepare the package", text: "Prepare the YouTube package: thumbnail options, then the title, description, tags and the rest. Tell me what you chose and why." },
+  { label: "More thumbnail options", text: "Make three more thumbnail options from different moments, then tell me which you'd pick and why." },
+  { label: "Improve the title", text: "Suggest three alternative titles, with what each is optimised for, before changing anything." },
+];
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /**
- * One video's way to YouTube: the approved render, its package (title, description, tags, thumbnail)
- * and the private upload. Only approved or uploaded videos have this page (hasYouTubePage); the
- * landing page links here from each of them.
+ * One video's way to YouTube: its own agent chat (the YouTube scope: packaging only), the approved
+ * render, the package (title, description, tags, thumbnail) and the private upload, followed through
+ * YouTube's processing. Only approved or uploaded videos have this page (hasYouTubePage); the projects
+ * page links here from each of them.
  */
 const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) => {
   const name = decodeURIComponent((await params).name);
@@ -66,8 +84,8 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
   if (!readiness) notFound();
   const pkg = readPackage(name);
   // only this render's uploads count: an earlier render's upload says nothing about this one
-  const latest = latestUpload(db, name);
-  const upload = latest?.runId === project.lastRender.runId ? latest : undefined;
+  const upload = currentRenderUpload(db, name, project.lastRender.runId);
+  const chat = conversation(name, "youtube");
   const thumbs = thumbnailOptions(name)
     .map((path) => ({ path, url: toMediaUrl(join(paths().projects, name, path)) ?? "" }))
     .filter((t) => t.url);
@@ -84,9 +102,15 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
           YouTube isn&apos;t connected. <Link href="/youtube">Connect your channel</Link> to upload; you can prepare and approve the package meanwhile.
         </div>
       )}
-      <ProjectPulse project={name} initialBusy={agentRunner().isBusy(name)} />
-      <div className="project-grid youtube-grid">
-        <section className="side">
+      <ProjectStream project={name} scope="youtube">
+      <div className="project-grid">
+        <ProjectConsole initialEvents={readConversation(chat)} initialBusy={agentRunner().isBusy(chat)}
+          emptyHint={YOUTUBE_HINT} quickReplies={YOUTUBE_REPLIES} />
+        <aside className="side">
+          <YouTubeCard project={name} pkg={pkg?.data ?? null} thumbnails={thumbs}
+            packageSubject={readiness.packageSubject} packageApproved={readiness.packageApproved}
+            packageForThisRender={readiness.packageForThisRender} problems={readiness.problems} blockers={readiness.blockers}
+            upload={upload ? toUploadView(upload) : null} />
           <div className="card">
             <h2>Approved render <span className="muted small">{project.lastRender.resolution} · {clock(project.lastRender.durationSeconds ?? 0)}</span></h2>
             {video
@@ -111,17 +135,9 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
               <p className="muted small">Uploads are private: make the video public or schedule it in YouTube Studio when you&apos;re ready.</p>
             </div>
           )}
-        </section>
-        <aside className="side">
-          <YouTubeCard project={name} pkg={pkg?.data ?? null} thumbnails={thumbs}
-            packageSubject={readiness.packageSubject} packageApproved={readiness.packageApproved}
-            packageForThisRender={readiness.packageForThisRender} problems={readiness.problems} blockers={readiness.blockers}
-            upload={upload ? {
-              id: upload.id, runId: upload.runId, status: upload.status, bytesSent: upload.bytesSent, totalBytes: upload.totalBytes,
-              youtubeId: upload.youtubeId, error: upload.error, thumbnailStatus: upload.thumbnailStatus, thumbnailError: upload.thumbnailError,
-            } : null} />
         </aside>
       </div>
+      </ProjectStream>
     </div>
   );
 };

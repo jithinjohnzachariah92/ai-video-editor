@@ -11,8 +11,9 @@ import { query as sdkQuery, type CanUseTool, type Options, type SDKMessage } fro
 
 import { now, isSubscriptionCredential, summarizeToolInput, toUiEvents, type AgentUiEvent } from "@/server/agent/agentEvents";
 import { logAgentEvent } from "@/server/agent/agentLog";
-import { agentEnv, PRE_APPROVED_COMMANDS, READ_ONLY_TOOLS, studioContext } from "@/server/agent/agentEnvironment";
-import { requestApproval } from "@/server/agent/approvals";
+import { agentEnv, READ_ONLY_TOOLS, scopeProfile } from "@/server/agent/agentEnvironment";
+import { conversationKey, projectChannel, SCOPES, type Conversation } from "@/server/agent/conversations";
+import { requestApproval, waitingScopes } from "@/server/agent/approvals";
 import { appendConversation } from "@/server/agent/conversationLog";
 import { publish } from "@/server/agent/eventBus";
 import { createActivityTracker } from "@/server/agent/agentActivity";
@@ -54,10 +55,12 @@ const abortableSleep = (ms: number, signal: AbortSignal) => new Promise<void>((r
 });
 
 export class AgentBusyError extends Error {
-  constructor(project: string) {
-    super(`The agent is already working on "${project}". Wait for it to finish or stop it first.`);
+  constructor(c: Conversation) {
+    super(`The agent is already working in this ${c.scope === "youtube" ? "YouTube " : ""}chat of "${c.owner}". Wait for it to finish or stop it first.`);
   }
 }
+
+export { waitingScopes } from "@/server/agent/approvals";
 
 const DETAIL_CHARS = 2000;
 
@@ -71,60 +74,72 @@ export const createAgentRunner = (deps: RunnerDeps) => {
   const retryDelays = deps.retryDelaysMs ?? RETRY_DELAYS_MS;
   const activity = createActivityTracker((key, current) => publish(key, { at: now(), kind: "activity", activity: current }));
 
-  const emit = (project: string, event: AgentUiEvent) => {
-    appendConversation(project, event);
-    publish(project, event);
-    logAgentEvent(project, event);
-    activity.observe(project, event);
+  const emit = (c: Conversation, event: AgentUiEvent) => {
+    const key = conversationKey(c);
+    appendConversation(c, event);
+    publish(key, event);
+    logAgentEvent(key, event);
+    activity.observe(key, event);
   };
 
-  const permissionPrompt = (project: string): CanUseTool => async (toolName, input, options) => {
+  /** Tell every page of the project which of its chats waits for the creator now. */
+  const announceAttention = (c: Conversation) =>
+    publish(projectChannel(c.owner), { at: now(), kind: "attention", waiting: waitingScopes(c.owner) });
+
+  const permissionPrompt = (c: Conversation): CanUseTool => async (toolName, input, options) => {
     if (READ_ONLY_TOOLS.has(toolName)) return { behavior: "allow", updatedInput: input };
-    const { id, decision } = requestApproval(project, options.signal);
-    emit(project, {
+    const { id, decision } = requestApproval(conversationKey(c), options.signal);
+    emit(c, {
       at: now(), kind: "approval_request", id, toolName,
       summary: summarizeToolInput(toolName, input),
       detail: JSON.stringify(input, null, 2).slice(0, DETAIL_CHARS),
       reason: options.decisionReason,
     });
+    announceAttention(c);
     const result = await decision;
-    emit(project, { at: now(), kind: "approval_resolved", id, behavior: result.behavior });
+    emit(c, { at: now(), kind: "approval_resolved", id, behavior: result.behavior });
+    announceAttention(c);
     return result.behavior === "allow"
       ? { behavior: "allow", updatedInput: input }
       : { behavior: "deny", message: result.message };
   };
 
-  const optionsFor = (project: string, controller: AbortController, resume: string | undefined): Options => ({
-    cwd: deps.repoRoot(),
-    additionalDirectories: [deps.mediaHome()],
-    settingSources: ["user", "project", "local"],
-    systemPrompt: { type: "preset", preset: "claude_code", append: studioContext(project) },
-    resume,
-    env: agentEnv(),
-    allowedTools: [...PRE_APPROVED_COMMANDS],
-    canUseTool: permissionPrompt(project),
-    abortController: controller,
-  });
+  const optionsFor = (c: Conversation, controller: AbortController, resume: string | undefined): Options => {
+    const profile = scopeProfile(c);
+    return {
+      cwd: deps.repoRoot(),
+      additionalDirectories: [deps.mediaHome()],
+      settingSources: ["user", "project", "local"],
+      systemPrompt: { type: "preset", preset: "claude_code", append: profile.context },
+      resume,
+      env: agentEnv(),
+      allowedTools: profile.allowedTools,
+      disallowedTools: profile.disallowedTools,
+      ...(profile.mcpServers ? { mcpServers: profile.mcpServers } : {}),
+      canUseTool: permissionPrompt(c),
+      abortController: controller,
+    };
+  };
 
   /** One SDK query; resolves with how the turn ended. Throws on SDK/process errors (see retry above). */
-  const runQuery = async (project: string, prompt: string, controller: AbortController, turnId: number):
+  const runQuery = async (c: Conversation, prompt: string, controller: AbortController, turnId: number):
     Promise<{ status: "done" | "failed"; error?: string }> => {
     const db = deps.getDb();
-    const resume = latestSessionId(db, project);
+    const resume = latestSessionId(db, c);
     let outcome: { status: "done" | "failed"; error?: string } = { status: "done" };
-    for await (const message of deps.queryFn({ prompt, options: optionsFor(project, controller, resume) })) {
+    for await (const message of deps.queryFn({ prompt, options: optionsFor(c, controller, resume) })) {
       if (message.type === "system" && message.subtype === "init") {
         if (!isSubscriptionCredential(message.apiKeySource)) {
-          emit(project, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
+          emit(c, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
           controller.abort();
           return { status: "failed", error: "not on the Claude subscription" };
         }
-        recordSession(db, project, message.session_id);
+        recordSession(db, c, message.session_id);
         setTurnSession(db, turnId, message.session_id);
       }
       for (const event of toUiEvents(message)) {
         if (event.kind === "turn_done" && !event.ok) outcome = { status: "failed", error: event.error };
-        emit(project, event);
+        emit(c, event);
       }
     }
     return outcome;
@@ -136,52 +151,53 @@ export const createAgentRunner = (deps: RunnerDeps) => {
    * interrupted and the page offers Resume. Errors that look like a dropped connection (the Mac slept,
    * Wi-Fi changed) are retried a few times by resuming the same session.
    */
-  const sendMessage = async (project: string, text: string, opts: { source?: "studio" } = {}): Promise<void> => {
-    if (active.has(project)) throw new AgentBusyError(project);
+  const sendMessage = async (c: Conversation, text: string, opts: { source?: "studio" } = {}): Promise<void> => {
+    const key = conversationKey(c);
+    if (active.has(key)) throw new AgentBusyError(c);
     const controller = new AbortController();
-    active.set(project, controller);
-    emit(project, { at: now(), kind: "user", text, ...(opts.source ? { source: opts.source } : {}) });
-    publish(project, { at: now(), kind: "status", busy: true });
+    active.set(key, controller);
+    emit(c, { at: now(), kind: "user", text, ...(opts.source ? { source: opts.source } : {}) });
+    publish(key, { at: now(), kind: "status", busy: true });
     const db = deps.getDb();
-    const turnId = startTurn(db, project, text, opts.source ?? "user");
+    const turnId = startTurn(db, c, text, opts.source ?? "user");
     let ending: { status: "done" | "failed" | "stopped"; error?: string } = { status: "done" };
     try {
       let prompt = text;
       for (let attempt = 0; ; attempt += 1) {
         try {
-          ending = await runQuery(project, prompt, controller, turnId);
+          ending = await runQuery(c, prompt, controller, turnId);
           break;
         } catch (error) {
           const message = (error as Error).message ?? String(error);
           const delay = retryDelays[attempt];
-          if (controller.signal.aborted || delay === undefined || !isTransientError(message) || !latestSessionId(db, project)) {
+          if (controller.signal.aborted || delay === undefined || !isTransientError(message) || !latestSessionId(db, c)) {
             throw error;
           }
-          logger.warn(`agent ${project}`, `connection problem, retrying in ${delay / 1000} s`, error);
-          activity.set(project, { phase: "retrying", label: `Connection lost; retrying in ${Math.round(delay / 1000)} s` });
+          logger.warn(`agent ${key}`, `connection problem, retrying in ${delay / 1000} s`, error);
+          activity.set(key, { phase: "retrying", label: `Connection lost; retrying in ${Math.round(delay / 1000)} s` });
           await abortableSleep(delay, controller.signal);
           prompt = CONTINUE_AFTER_DROP;
         }
       }
     } catch (error) {
       if (controller.signal.aborted) {
-        emit(project, { at: now(), kind: "turn_done", ok: false, seconds: 0, turns: 0, error: "Stopped." });
+        emit(c, { at: now(), kind: "turn_done", ok: false, seconds: 0, turns: 0, error: "Stopped." });
         ending = { status: "stopped" };
       } else {
         const message = (error as Error).message ?? String(error);
-        emit(project, { at: now(), kind: "error", message: `The agent hit an error: ${message}` });
+        emit(c, { at: now(), kind: "error", message: `The agent hit an error: ${message}` });
         ending = { status: "failed", error: message };
       }
     } finally {
       finishTurn(db, turnId, ending.status, ending.error);
-      activity.clear(project);
-      active.delete(project);
-      publish(project, { at: now(), kind: "status", busy: false });
+      activity.clear(key);
+      active.delete(key);
+      publish(key, { at: now(), kind: "status", busy: false });
     }
   };
 
-  const interrupt = (project: string): boolean => {
-    const controller = active.get(project);
+  const interrupt = (c: Conversation): boolean => {
+    const controller = active.get(conversationKey(c));
     if (!controller) return false;
     controller.abort();
     return true;
@@ -190,9 +206,11 @@ export const createAgentRunner = (deps: RunnerDeps) => {
   return {
     sendMessage,
     interrupt,
-    isBusy: (project: string) => active.has(project),
+    isBusy: (c: Conversation) => active.has(conversationKey(c)),
+    /** Whether any of the project's conversations is working (archiving waits for all of them). */
+    isProjectBusy: (owner: string) => SCOPES.some((scope) => active.has(conversationKey({ owner, scope }))),
     /** What the agent is doing now, with elapsed seconds computed here (server clock). */
-    activityOf: (project: string) => activity.snapshot(project),
+    activityOf: (c: Conversation) => activity.snapshot(conversationKey(c)),
   };
 };
 

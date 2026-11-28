@@ -1,5 +1,6 @@
 /**
- * The conversation history of a project, as UI events: projects/<name>/conversation.jsonl.
+ * A conversation's history, as UI events: projects/<name>/conversation.jsonl for the project chat and
+ * projects/<name>/conversation.<scope>.jsonl for its other scopes (the YouTube chat).
  * Kept with the storyboard (a record of decisions), not in _working/. Tool results are already
  * truncated previews, so the file stays small.
  */
@@ -7,6 +8,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
+import type { Conversation } from "@/server/agent/conversations";
 import { paths } from "@/server/workspace/paths";
 
 /** Events worth keeping in history (live-only signals like status are skipped). */
@@ -15,19 +17,20 @@ const PERSISTED = new Set<AgentUiEvent["kind"]>([
   "notice",
 ]);
 
-export const conversationFile = (project: string): string => join(paths().projects, project, "conversation.jsonl");
+export const conversationFile = ({ owner, scope }: Conversation): string =>
+  join(paths().projects, owner, scope === "edit" ? "conversation.jsonl" : `conversation.${scope}.jsonl`);
 
-export const appendConversation = (project: string, event: AgentUiEvent): void => {
+export const appendConversation = (c: Conversation, event: AgentUiEvent): void => {
   if (!PERSISTED.has(event.kind)) return;
-  const file = conversationFile(project);
+  const file = conversationFile(c);
   mkdirSync(join(file, ".."), { recursive: true });
   appendFileSync(file, `${JSON.stringify(event)}\n`, "utf8");
 };
 
-export const readConversation = (project: string, limit = 500): AgentUiEvent[] => {
+export const readConversation = (c: Conversation, limit = 500): AgentUiEvent[] => {
   let text: string;
   try {
-    text = readFileSync(conversationFile(project), "utf8");
+    text = readFileSync(conversationFile(c), "utf8");
   } catch {
     return [];
   }

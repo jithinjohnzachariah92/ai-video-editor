@@ -1,9 +1,10 @@
 /** Upload records (uploads table): one row per attempt, resumable, never two "done" for one render. */
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 
 import { ensureConversationOwner } from "@/server/agent/sessionStore";
 import type { StudioDb } from "@/server/db/client";
 import { projects, uploads } from "@/server/db/schema";
+import type { UploadView } from "@/lib/uploadView";
 import type { FinalMetadata } from "@/server/youtube/packageFiles";
 
 export type UploadRow = typeof uploads.$inferSelect;
@@ -52,6 +53,13 @@ export const youtubeLinks = (db: StudioDb, names: string[]): Record<string, stri
 export const unfinishedUploads = (db: StudioDb): UploadRow[] =>
   db.select().from(uploads).where(eq(uploads.status, "uploading")).all();
 
+/** Finished uploads whose processing on YouTube hasn't settled yet (followed again after a restart). */
+export const unsettledProcessing = (db: StudioDb): UploadRow[] =>
+  db.select().from(uploads).where(and(
+    eq(uploads.status, "done"),
+    or(isNull(uploads.processing), inArray(uploads.processing, ["pending", "processing"])),
+  )).all();
+
 /** Uploads started since a moment (for the daily-limit display). */
 export const uploadsSince = (db: StudioDb, sinceIso: string): number =>
   db.select({ id: uploads.id }).from(uploads).where(gte(uploads.startedAt, sinceIso)).all().length;
@@ -63,3 +71,17 @@ export const projectNameOf = (db: StudioDb, upload: UploadRow): string =>
 export const recentUploads = (db: StudioDb, limit = 20): (UploadRow & { project: string })[] =>
   db.select({ upload: uploads, project: projects.name }).from(uploads).innerJoin(projects, eq(uploads.projectId, projects.id))
     .orderBy(desc(uploads.id)).limit(limit).all().map((r) => ({ ...r.upload, project: r.project }));
+
+/** The row as the pages show it (no file paths, session URIs or metadata). */
+export const toUploadView = (u: UploadRow): UploadView => ({
+  id: u.id, runId: u.runId, status: u.status, bytesSent: u.bytesSent, totalBytes: u.totalBytes,
+  youtubeId: u.youtubeId, error: u.error, thumbnailStatus: u.thumbnailStatus, thumbnailError: u.thumbnailError,
+  processing: u.processing, processingPercent: u.processingPercent, processingTimeLeftMs: u.processingTimeLeftMs,
+  processingReason: u.processingReason,
+});
+
+/** The newest upload of the project's current final render (an earlier render's upload says nothing). */
+export const currentRenderUpload = (db: StudioDb, project: string, currentRunId: string | null | undefined): UploadRow | undefined => {
+  const latest = currentRunId ? latestUpload(db, project) : undefined;
+  return latest?.runId === currentRunId ? latest : undefined;
+};

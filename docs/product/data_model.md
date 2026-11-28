@@ -44,6 +44,12 @@ erDiagram
   The `PACKAGE` table in the diagram is not used.
 - `approvals.gate`: `publish` (subject = the approved render's run id) and `package` (subject =
   `<run id>:<hash of package.json>`, so any edit to the package needs approving again).
+- `agent_sessions.scope` and `agent_turns.scope`: which of the project's chats a session or turn belongs to,
+  `edit` (the project chat) or `youtube` (the YouTube chat). Their histories are `conversation.jsonl` and
+  `conversation.youtube.jsonl` in the project folder.
+- `uploads.processing*`: YouTube's own processing after the bytes arrived (`pending`, `processing` with a
+  percentage and time left, then `ready`, `failed`, `rejected` or `gone`, with YouTube's reason), followed by
+  the studio until it settles.
 - `uploads`: one row per upload attempt of a final render (status `uploading|done|failed|cancelled`,
   bytes sent, the resumable session URI, the exact metadata sent, thumbnail status, the YouTube id).
   A render is uploaded at most once (one `done` row per run). It stands in for `PUBLICATION` until

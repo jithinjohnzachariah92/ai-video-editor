@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 
 import { AskAgentButton } from "@/components/AskAgentButton";
 import { ProjectConsole } from "@/components/ProjectConsole";
+import { ProjectStream } from "@/components/ProjectStream";
+import { editConversation } from "@/server/agent/conversations";
 import { ApprovalControl, PurposeControl } from "@/components/ProjectControls";
 import { doneUploadFor } from "@/server/youtube/uploadStore";
 import { hasYouTubePage, STAGE_LABELS, youTubePagePath } from "@/lib/projectStage";
@@ -126,8 +128,9 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
         <span className={`badge stage-${stage.stage}`}>{STAGE_LABELS[stage.stage]}</span>
         <PurposeControl project={name} purpose={project.purpose} />
       </div>
+      <ProjectStream project={name}>
       <div className="project-grid">
-        <ProjectConsole project={name} initialEvents={readConversation(name)} initialBusy={agentRunner().isBusy(name)} />
+        <ProjectConsole initialEvents={readConversation(editConversation(name))} initialBusy={agentRunner().isBusy(editConversation(name))} />
         <aside className="side">
           <div className="card">
             <h2>Final render</h2>
@@ -201,6 +204,7 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
           </div>
         </aside>
       </div>
+      </ProjectStream>
     </div>
   );
 };

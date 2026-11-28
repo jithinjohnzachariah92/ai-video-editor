@@ -10,13 +10,20 @@ After the user approves the final render (the studio shows it approved), or when
 never needs a re-render. Upload order matters: the long video first, so its shorts can link to it.
 
 ## Steps
+In the studio you work in the video's **YouTube chat**, with three studio tools (they are the only way to
+write there, and they act on that video only): `make_thumbnails`, `save_package` and `choose_thumbnail`.
+In a terminal, the same work is `bin/ave thumbnails` and `bin/ave package` (both shown below).
+
 1. Read the playbook (title and thumbnail style live there once known), the storyboard, the chapters
    (`export/<name>.chapters.txt`) and, for a short, its long video.
 2. **Thumbnails**: choose about three moments: faces and emotion for family videos, the payoff shot, the
-   most striking light. `bin/ave thumbnails <name> --at "48:FAMILY DAY OUT" --at "212:WORTH IT?:top" --at 305`.
-   Frames come without the video's own titles. Text: at most ~4 words, adding to the title rather than
-   repeating it; some options without text are fine. Look at every image before offering it.
-3. **Write the package** (format in `ave/youtube/package.py`; JSON on stdin, any text is safe):
+   most striking light. Studio: `make_thumbnails` with moments such as `{seconds: 48, text: "FAMILY DAY OUT"}`.
+   Terminal: `bin/ave thumbnails <name> --at "48:FAMILY DAY OUT" --at "212:WORTH IT?:top" --at 305`.
+   Frames come without the video's own titles. Text: at most ~4 words, on two even lines, adding to the
+   title rather than repeating it, and true to the video; some options without text are fine. Look at
+   every image before offering it.
+3. **Write the package** (format in `ave/youtube/package.py`). Studio: `save_package` with the fields
+   below; the studio fills in which render it's for. Terminal (JSON on stdin, any text is safe):
    ```
    bin/ave package <name> --file - <<'PKG'
    {"title": "...", "description": "...", "tags": [...], "category": "19", "language": "en",
@@ -25,9 +32,11 @@ never needs a re-render. Upload order matters: the long video first, so its shor
    PKG
    ```
    `bin/ave package <name>` shows it with any problems. `for_render` = the newest manifest in
-   `projects/<name>/renders/` (the approved render).
+   `projects/<name>/renders/` (the approved render). To switch thumbnails, use `choose_thumbnail` (or save
+   the package again); never edit `package.json` by hand.
 4. Tell the user it's ready: the title, the description's first two lines, the thumbnail options, and
-   any question you couldn't settle. They review and approve it in the studio.
+   any question you couldn't settle. They review and approve it next to the chat. Any change you save
+   after they approved needs approving again.
 
 ## Writing for search (and for people)
 - **Title**: at most 100 characters; aim for ~60-70 so it isn't cut. The phrase people search for first

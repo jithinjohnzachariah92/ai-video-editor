@@ -140,3 +140,23 @@ export const setThumbnail = async (token: string, videoId: string, image: Uint8A
   }
   if (!response.ok) throw await toError(response);
 };
+
+/** What YouTube says about a video after the bytes arrived (owner-only parts; costs 1 quota unit). */
+export interface VideoProcessingItem {
+  status?: { uploadStatus?: string; failureReason?: string; rejectionReason?: string };
+  processingDetails?: {
+    processingStatus?: string;
+    processingFailureReason?: string;
+    processingProgress?: { partsTotal?: string | number; partsProcessed?: string | number; timeLeftMs?: string | number };
+  };
+}
+
+/** The video's status and processing details, or null when YouTube has no such video (deleted). */
+export const videoProcessing = async (token: string, videoId: string, fetchFn: FetchFn, ep: Endpoints = GOOGLE):
+  Promise<VideoProcessingItem | null> => {
+  const url = `${ep.api}/videos?part=status,processingDetails&id=${encodeURIComponent(videoId)}`;
+  const response = await guarded(() => fetchFn(url, { headers: { Authorization: `Bearer ${token}` } }));
+  if (!response.ok) throw await toError(response);
+  const data = (await response.json()) as { items?: VideoProcessingItem[] };
+  return data.items?.[0] ?? null;
+};

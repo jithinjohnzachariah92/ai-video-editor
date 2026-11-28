@@ -8,6 +8,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import type { RunSummary } from "@/lib/runSummary";
+import type { Scope } from "@/server/agent/conversations";
 
 interface Base {
   at: string;
@@ -48,6 +49,10 @@ export type AgentUiEvent = Base & (
   /** The newest toolkit run, summarised and liveness-checked on the server. */
   | { kind: "run"; summary: RunSummary | null }
   | { kind: "activity"; activity: AgentActivity | null }
+  /** Which of the project's conversations wait for the creator's answer (sent to every scope's page). */
+  | { kind: "attention"; waiting: Scope[] }
+  /** The project's newest upload changed (bytes sent, done, YouTube processing): re-read it. */
+  | { kind: "upload" }
   | ({ kind: "notice" } & Notice)
 );
 

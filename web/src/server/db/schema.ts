@@ -39,6 +39,8 @@ export const agentSessions = sqliteTable("agent_sessions", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   sdkSessionId: text("sdk_session_id").notNull().unique(),
+  /** Which of the project's conversations (server/agent/conversations.ts): "edit" or "youtube". */
+  scope: text("scope", { enum: ["edit", "youtube"] }).notNull().default("edit"),
   startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   lastActiveAt: text("last_active_at"),
 });
@@ -51,6 +53,7 @@ export const agentTurns = sqliteTable("agent_turns", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   sdkSessionId: text("sdk_session_id"),
+  scope: text("scope", { enum: ["edit", "youtube"] }).notNull().default("edit"),
   source: text("source", { enum: ["user", "studio"] }).notNull().default("user"),
   prompt: text("prompt").notNull(),
   status: text("status", { enum: ["running", "done", "failed", "stopped", "interrupted"] }).notNull().default("running"),
@@ -90,6 +93,16 @@ export const uploads = sqliteTable("uploads", {
   thumbnailStatus: text("thumbnail_status", { enum: ["pending", "set", "failed", "none"] }).notNull().default("pending"),
   thumbnailError: text("thumbnail_error"),
   youtubeId: text("youtube_id"),
+  /**
+   * YouTube's own processing after the bytes arrived (videos.list status + processingDetails), followed
+   * until it settles: pending (not asked yet) · processing · ready · failed · rejected · gone (deleted).
+   */
+  processing: text("processing", { enum: ["pending", "processing", "ready", "failed", "rejected", "gone"] }),
+  processingPercent: integer("processing_percent"),
+  processingTimeLeftMs: integer("processing_time_left_ms"),
+  /** YouTube's reason when processing failed or the video was rejected. */
+  processingReason: text("processing_reason"),
+  processingCheckedAt: text("processing_checked_at"),
   error: text("error"),
   startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   finishedAt: text("finished_at"),

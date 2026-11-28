@@ -29,7 +29,7 @@ describe("the YouTube page and its call to action", () => {
     expect(youTubeAction("ready", { status: "uploading", bytesSent: 1, totalBytes: 4 })).toEqual({ label: "Uploading 25%", tone: "busy" });
     expect(youTubeAction("ready", { status: "failed", bytesSent: 1, totalBytes: 4 })?.tone).toBe("warn");
     expect(youTubeAction("ready", { status: "cancelled", bytesSent: 0, totalBytes: 4 })?.label).toBe("Publish to YouTube");
-    expect(youTubeAction("uploaded", { status: "done", bytesSent: 4, totalBytes: 4 })).toEqual({ label: "On YouTube", tone: "plain" });
+    expect(youTubeAction("uploaded", { status: "done", bytesSent: 4, totalBytes: 4, processing: "ready" })).toEqual({ label: "On YouTube", tone: "plain" });
   });
 });
 
@@ -103,6 +103,6 @@ describe("projects by stage, from the files", () => {
     expect(uploadOf()).toBeNull(); // an older render's upload says nothing about r1
     const id = createUpload(db, "vlog", "r1", "/x/r1.mp4", 200, { ...meta, for_render: "r1" });
     updateUpload(db, id, { bytesSent: 50 });
-    expect(uploadOf()).toEqual({ status: "uploading", bytesSent: 50, totalBytes: 200 });
+    expect(uploadOf()).toEqual({ status: "uploading", bytesSent: 50, totalBytes: 200, processing: null, processingPercent: null, processingReason: null });
   });
 });

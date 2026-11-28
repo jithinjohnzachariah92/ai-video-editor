@@ -1,5 +1,7 @@
 /** Projects with their stage (lib/projectStage.ts), approval and archive state, for the pages. */
 import { projectStage, type StageResult, type UploadState } from "@/lib/projectStage";
+import { waitingScopes } from "@/server/agent/approvals";
+import type { Scope } from "@/server/agent/conversations";
 import type { StudioDb } from "@/server/db/client";
 import { approvedRunId } from "@/server/publishing/publishApproval";
 import { projectStatuses } from "@/server/storage/projectStorage";
@@ -13,6 +15,8 @@ export interface StagedProject {
   archived: boolean;
   /** The newest upload of the current final render, if there is one. */
   upload: UploadState | null;
+  /** The project's chats waiting for the creator's answer. */
+  waiting: Scope[];
 }
 
 export const stageOf = (project: ProjectOverview, approved: string | null, uploadedRunId: string | null = null): StageResult =>
@@ -30,7 +34,10 @@ export const stageOf = (project: ProjectOverview, approved: string | null, uploa
 export const currentUpload = (db: StudioDb, project: ProjectOverview): UploadState | null => {
   const latest = project.lastRender ? latestUpload(db, project.name) : undefined;
   if (!latest || latest.runId !== project.lastRender?.runId) return null;
-  return { status: latest.status, bytesSent: latest.bytesSent, totalBytes: latest.totalBytes };
+  return {
+    status: latest.status, bytesSent: latest.bytesSent, totalBytes: latest.totalBytes,
+    processing: latest.processing, processingPercent: latest.processingPercent, processingReason: latest.processingReason,
+  };
 };
 
 export const stageProjects = (projects: ProjectOverview[], db: StudioDb): StagedProject[] => {
@@ -44,6 +51,7 @@ export const stageProjects = (projects: ProjectOverview[], db: StudioDb): Staged
       approvedRunId: approved,
       archived: statuses.get(project.name) === "archived",
       upload: currentUpload(db, project),
+      waiting: waitingScopes(project.name),
     };
   });
 };

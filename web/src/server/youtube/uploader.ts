@@ -16,10 +16,11 @@ import type { StudioDb } from "@/server/db/client";
 import { logger } from "@/server/logging/logger";
 import { ReconnectNeeded, type FetchFn } from "@/server/youtube/googleAuth";
 import type { Readiness } from "@/server/youtube/readiness";
-import { createUpload, finishUpload, getUpload, unfinishedUploads, updateUpload, type UploadRow } from "@/server/youtube/uploadStore";
+import { nextCheckMs, processingFrom, SETTLED } from "@/server/youtube/processing";
+import { createUpload, finishUpload, getUpload, unfinishedUploads, unsettledProcessing, updateUpload, type UploadRow } from "@/server/youtube/uploadStore";
 import {
   CHUNK_BYTES, GOOGLE, SessionExpired, YouTubeError, queryUpload, sendChunk, setThumbnail, startUploadSession,
-  type Endpoints, type UploadProgress,
+  type Endpoints, type UploadProgress, videoProcessing,
 } from "@/server/youtube/youtubeApi";
 
 export const RETRY_DELAYS_MS = [5_000, 20_000, 60_000, 120_000, 300_000];
@@ -34,7 +35,13 @@ export interface UploaderDeps {
   retryDelaysMs?: number[];
   chunkBytes?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** The project's upload changed (progress, done, YouTube processing): pages re-read it. */
+  changed?: (project: string) => void;
+  now?: () => number;
 }
+
+/** A hard bound on processing checks per video, whatever the clock says (nextCheckMs makes ~60). */
+const MAX_PROCESSING_CHECKS = 120;
 
 const readChunk = async (path: string, offset: number, length: number): Promise<Uint8Array<ArrayBuffer>> => {
   const handle = await open(path, "r");
@@ -54,6 +61,9 @@ export const createUploader = (deps: UploaderDeps) => {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const running = new Set<number>();
   let queue: Promise<void> = Promise.resolve();
+  const changed = deps.changed ?? (() => {});
+  const clock = deps.now ?? Date.now;
+  const following = new Map<number, Promise<void>>();
 
   const sendFile = async (id: number): Promise<string> => {
     const db = deps.getDb();
@@ -70,7 +80,10 @@ export const createUploader = (deps: UploaderDeps) => {
       const chunk = await readChunk(row.filePath, progress.offset, Math.min(chunkBytes, row.totalBytes - progress.offset));
       if (chunk.byteLength === 0) throw new Error("the video file is shorter than when the upload started");
       progress = await sendChunk(token, row.sessionUri!, chunk, progress.offset, row.totalBytes, deps.fetchFn);
-      if (!progress.done) updateUpload(db, id, { bytesSent: progress.offset });
+      if (!progress.done) {
+        updateUpload(db, id, { bytesSent: progress.offset });
+        changed(deps.projectOf(row));
+      }
     }
     updateUpload(db, id, { bytesSent: row.totalBytes, youtubeId: progress.videoId });
     return progress.videoId;
@@ -92,6 +105,65 @@ export const createUploader = (deps: UploaderDeps) => {
     }
   };
 
+  /**
+   * Follow YouTube's processing of an uploaded video until it settles (ready, failed, rejected, deleted),
+   * recording each answer on the upload. Runs beside the upload queue, so the next upload isn't held up.
+   */
+  const followProcessing = (id: number): Promise<void> => {
+    const existing = following.get(id);
+    if (existing) return existing;
+    const work = (async () => {
+      const db = deps.getDb();
+      const first = getUpload(db, id);
+      if (!first?.youtubeId) return;
+      const project = deps.projectOf(first);
+      const uploadedAt = Date.parse(first.finishedAt ?? first.startedAt);
+      if (first.processingReason) {
+        updateUpload(db, id, { processingReason: null }); // asking again: the old reason no longer stands
+        changed(project);
+      }
+      for (let check = 0; check < MAX_PROCESSING_CHECKS; check += 1) {
+        // a restarted follow (Check again, a new sign-in) asks at once, then by the schedule
+        if (check > 0) {
+          const wait = nextCheckMs(clock() - uploadedAt);
+          if (wait === null) {
+            updateUpload(db, id, { processingReason: "YouTube was still processing it after a day: check it in YouTube Studio." });
+            changed(project);
+            return;
+          }
+          await sleep(wait);
+        }
+        try {
+          const view = processingFrom(await videoProcessing(await deps.token(), first.youtubeId, deps.fetchFn, ep));
+          updateUpload(db, id, {
+            processing: view.state, processingPercent: view.percent, processingTimeLeftMs: view.timeLeftMs,
+            processingReason: view.reason, processingCheckedAt: new Date(clock()).toISOString(),
+          });
+          changed(project);
+          if (SETTLED.has(view.state)) {
+            logger.info(`youtube ${project}`, `processing on YouTube: ${view.state}${view.reason ? ` (${view.reason})` : ""}`);
+            deps.notice(project, view.state === "ready"
+              ? { tone: "ok", text: `YouTube finished processing the video: it's ready in YouTube Studio (still private). https://studio.youtube.com/video/${first.youtubeId}/edit` }
+              : { tone: "warn", text: `YouTube ${view.state === "rejected" ? "rejected" : "couldn't process"} the video: ${view.reason}. See YouTube Studio.` });
+            return;
+          }
+        } catch (error) {
+          if (error instanceof YouTubeError && error.transient) {
+            logger.warn(`youtube ${project}`, "couldn't check processing; trying again later", error);
+            continue;
+          }
+          // a sign-in or request problem won't fix itself by asking again
+          updateUpload(db, id, { processingReason: (error as Error).message });
+          changed(project);
+          logger.warn(`youtube ${project}`, "stopped following processing", error);
+          return;
+        }
+      }
+    })().finally(() => following.delete(id));
+    following.set(id, work);
+    return work;
+  };
+
   /** Run (or continue) one upload until it is done or needs the creator. */
   const run = async (id: number): Promise<void> => {
     if (running.has(id)) return;
@@ -103,7 +175,9 @@ export const createUploader = (deps: UploaderDeps) => {
         try {
           const videoId = await sendFile(id);
           await applyThumbnail(id, videoId, project);
-          finishUpload(db, id, { status: "done", error: null });
+          finishUpload(db, id, { status: "done", error: null, processing: "pending" });
+          changed(project);
+          void followProcessing(id);
           const row = getUpload(db, id)!;
           logger.info(`youtube ${project}`, `uploaded as private: https://youtu.be/${videoId}`);
           deps.notice(project, {
@@ -127,8 +201,9 @@ export const createUploader = (deps: UploaderDeps) => {
           }
           const message = error instanceof ReconnectNeeded || error instanceof YouTubeError ? error.message : `Upload failed: ${(error as Error).message}`;
           finishUpload(db, id, { status: "failed", error: message }); // the session is kept: Retry continues it
+          changed(project);
           logger.error(`youtube ${project}`, "upload stopped", error);
-          deps.notice(project, { tone: "warn", text: `The YouTube upload stopped: ${message} Use Retry upload on the project page.` });
+          deps.notice(project, { tone: "warn", text: `The YouTube upload stopped: ${message} Use Retry upload on this page.` });
           return;
         }
       }
@@ -158,15 +233,25 @@ export const createUploader = (deps: UploaderDeps) => {
       updateUpload(deps.getDb(), id, { status: "uploading", error: null, finishedAt: null });
       return enqueue(id);
     },
-    /** At studio start: continue every upload that was running when it stopped. */
+    /** At studio start: continue every upload that was running when it stopped, and follow processing still open. */
     resumeUnfinished: (): number => {
       const pending = unfinishedUploads(deps.getDb());
       for (const row of pending) void enqueue(row.id);
+      for (const row of unsettledProcessing(deps.getDb())) void followProcessing(row.id);
       return pending.length;
+    },
+    followProcessing,
+    /** Ask YouTube again about every video whose processing hasn't settled (after reconnecting). */
+    followUnsettled: (): number => {
+      const rows = unsettledProcessing(deps.getDb());
+      for (const row of rows) void followProcessing(row.id);
+      return rows.length;
     },
     isRunning: (id: number) => running.has(id),
     /** For tests: wait until the queue is idle. */
     idle: () => queue,
+    /** For tests: wait until no video's processing is being followed. */
+    processingIdle: async () => { await Promise.all([...following.values()]); },
   };
 };
 

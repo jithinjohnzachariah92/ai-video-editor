@@ -4,6 +4,7 @@
  */
 import { and, desc, eq } from "drizzle-orm";
 
+import type { Conversation } from "@/server/agent/conversations";
 import { ensureConversationOwner } from "@/server/agent/sessionStore";
 import type { StudioDb } from "@/server/db/client";
 import { agentTurns, projects } from "@/server/db/schema";
@@ -22,8 +23,8 @@ export interface TurnRecord {
 
 const isoNow = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
-export const startTurn = (db: StudioDb, project: string, prompt: string, source: "user" | "studio"): number =>
-  db.insert(agentTurns).values({ projectId: ensureConversationOwner(db, project), prompt, source })
+export const startTurn = (db: StudioDb, c: Conversation, prompt: string, source: "user" | "studio"): number =>
+  db.insert(agentTurns).values({ projectId: ensureConversationOwner(db, c.owner), scope: c.scope, prompt, source })
     .returning({ id: agentTurns.id }).get().id;
 
 export const setTurnSession = (db: StudioDb, turnId: number, sessionId: string): void => {
@@ -40,12 +41,12 @@ export const markRunningTurnsInterrupted = (db: StudioDb): number =>
   db.update(agentTurns).set({ status: "interrupted", endedAt: isoNow(), error: "the studio stopped before the turn finished" })
     .where(eq(agentTurns.status, "running")).run().changes;
 
-export const latestTurn = (db: StudioDb, project: string): TurnRecord | null => {
+export const latestTurn = (db: StudioDb, c: Conversation): TurnRecord | null => {
   const row = db.select({
     id: agentTurns.id, status: agentTurns.status, prompt: agentTurns.prompt, source: agentTurns.source,
     startedAt: agentTurns.startedAt, endedAt: agentTurns.endedAt, error: agentTurns.error,
   }).from(agentTurns).innerJoin(projects, eq(agentTurns.projectId, projects.id))
-    .where(eq(projects.name, project)).orderBy(desc(agentTurns.id)).get();
+    .where(and(eq(projects.name, c.owner), eq(agentTurns.scope, c.scope))).orderBy(desc(agentTurns.id)).get();
   return row ?? null;
 };
 
@@ -53,4 +54,4 @@ export const latestTurn = (db: StudioDb, project: string): TurnRecord | null => 
 export const resumePrompt = (turn: TurnRecord): string =>
   `Your previous turn was cut off at ${turn.endedAt ?? turn.startedAt} UTC before it finished (the studio stopped: ` +
   `a restart, logout or crash). The request was: "${turn.prompt.slice(0, 500)}". Check what was already done ` +
-  "(storyboard, renders in progress or finished, files you wrote) and continue from there. Don't redo finished work.";
+  "(files you wrote, renders or thumbnails in progress or finished) and continue from there. Don't redo finished work.";

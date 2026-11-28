@@ -3,6 +3,7 @@
  * close turns a previous process left "running", supervise renders, and continue unfinished YouTube uploads.
  */
 import { agentRunner } from "@/server/agent/agentRunner";
+import { editConversation } from "@/server/agent/conversations";
 import { listenerCount } from "@/server/agent/eventBus";
 import { postNotice } from "@/server/agent/notices";
 import { markRunningTurnsInterrupted } from "@/server/agent/turnStore";
@@ -20,14 +21,15 @@ const store = globalThis as typeof globalThis & {
 export const renderSupervisor = () =>
   (store.__studioRenderSupervisor ??= createRenderSupervisor({
     getDb,
-    isBusy: (project) => agentRunner().isBusy(project),
+    // renders belong to the project chat
+    isBusy: (project) => agentRunner().isBusy(editConversation(project)),
     wakeAgent: (project, message) => {
-      void agentRunner().sendMessage(project, message, { source: "studio" })
+      void agentRunner().sendMessage(editConversation(project), message, { source: "studio" })
         .catch((error) => logger.error(`agent ${project}`, "couldn't wake the agent", error));
     },
     watching: (project) => listenerCount(project) > 0,
     resumeRender: resumeRenderDetached,
-    postNotice,
+    postNotice: (project, notice) => postNotice(editConversation(project), notice),
   }));
 
 /** Once per server process. */

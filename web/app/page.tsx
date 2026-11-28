@@ -2,7 +2,9 @@ import Link from "next/link";
 
 import { NewProjectForm } from "@/components/NewProjectForm";
 import { StorageActions } from "@/components/StorageActions";
-import { STAGE_LABELS, youTubeAction, youTubePagePath, type Stage } from "@/lib/projectStage";
+import { YouTubeCta } from "@/components/YouTubeCta";
+import { STAGE_LABELS, type Stage } from "@/lib/projectStage";
+import { scopePath } from "@/server/agent/conversations";
 import { getDb } from "@/server/db/client";
 import { paths } from "@/server/workspace/paths";
 import { stageProjects, type StagedProject } from "@/server/workspace/projectStages";
@@ -36,18 +38,20 @@ const RunBadge = ({ project }: { project: ProjectOverview }) => {
 
 const StageBadge = ({ stage }: { stage: Stage }) => <span className={`badge stage-${stage}`}>{STAGE_LABELS[stage]}</span>;
 
-const TONE_CLASS = { primary: "btn primary small", busy: "btn small busy", warn: "btn small warn", plain: "btn ghost small" } as const;
-
 /** The way to this project's YouTube page; only approved or uploaded videos have one. */
-const YouTubeCta = ({ item }: { item: StagedProject }) => {
-  const action = youTubeAction(item.stage.stage, item.upload);
-  if (!action) return null;
-  return (
-    <Link className={TONE_CLASS[action.tone]} href={youTubePagePath(item.project.name)}>
-      {action.tone === "busy" && <span className="spinner small" aria-hidden />} {action.label}
-    </Link>
-  );
-};
+const YouTubeCell = ({ item }: { item: StagedProject }) =>
+  <YouTubeCta project={item.project.name} stage={item.stage.stage} upload={item.upload} />;
+
+/** A chat of this project waits for the creator's answer: link straight to it. */
+const WaitingBadge = ({ item }: { item: StagedProject }) => item.waiting.length === 0 ? null : (
+  <div>
+    {item.waiting.map((scope) => (
+      <Link key={scope} className="badge warn-badge" href={scopePath({ owner: item.project.name, scope })}>
+        {scope === "youtube" ? "YouTube chat" : "chat"} needs your answer
+      </Link>
+    ))}
+  </div>
+);
 
 const Row = ({ item, depth, parentInSection, youtube }: { item: StagedProject; depth: 0 | 1; parentInSection: boolean; youtube: boolean }) => {
   const { project: p, stage } = item;
@@ -62,13 +66,14 @@ const Row = ({ item, depth, parentInSection, youtube }: { item: StagedProject; d
       </td>
       <td>
         <StageBadge stage={stage.stage} />
+        <WaitingBadge item={item} />
         {stage.notes.map((n) => <div key={n} className="muted small">{NOTE_TEXT[n]}</div>)}
       </td>
       <td>{p.format ?? "–"}</td>
       <td>{formatDuration(p.lastRender?.durationSeconds)}</td>
       <td>{p.lastRender ? `${when(p.lastRender.renderedAt)} · ${p.lastRender.resolution ?? ""}` : "–"}</td>
       <td><RunBadge project={p} /></td>
-      {youtube && <td><YouTubeCta item={item} /></td>}
+      {youtube && <td><YouTubeCell item={item} /></td>}
       <td className="num">{formatBytes(p.workingBytes)}</td>
       <td><StorageActions project={p.name} workingBytes={p.workingBytes} archived={item.archived} /></td>
     </tr>

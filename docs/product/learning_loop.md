@@ -26,6 +26,11 @@ terms, subscribers gained. Shorts and long-form are compared only with their own
 - **Show the evidence:** every insight states the metric, the videos it is based on, the date range and the sample size.
 - **Confidence labels:** `anecdotal` (fewer than 5 videos per side), `emerging` (5-15), `consistent` (15+ and the same direction across periods). Early on almost everything is anecdotal, and the UI says so.
 - **Retention-curve reading:** drops are mapped back to the storyboard shot at that timestamp, so "viewers leave at 0:22" becomes "viewers leave during the slow intro shot 4".
+- **Thumbnails and titles from CTR:** each upload records which thumbnail and title went out (the
+  `uploads` row keeps the exact metadata and the thumbnail file). Impressions CTR and the first 30 seconds of
+  retention, compared like with like, become insights about thumbnail choices: subject (faces, landmark,
+  lights), text (none, 2-4 words, wording), framing and colour. The YouTube chat reads them before proposing
+  thumbnail moments, so its picks improve from the channel's own results instead of general advice.
 - **Correlation, not proof:** the agent phrases findings as "videos with X did better on Y", never "X causes Y".
 
 ## Explore new tricks

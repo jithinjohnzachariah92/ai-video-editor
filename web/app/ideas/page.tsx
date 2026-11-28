@@ -2,6 +2,8 @@ import { IdeaCard } from "@/components/IdeaCard";
 import { IdeaRequest } from "@/components/IdeaRequest";
 import { NewProjectForm } from "@/components/NewProjectForm";
 import { ProjectConsole } from "@/components/ProjectConsole";
+import { ProjectStream } from "@/components/ProjectStream";
+import { editConversation } from "@/server/agent/conversations";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { readConversation } from "@/server/agent/conversationLog";
 import { listFootageFolders, loadIdeas } from "@/server/ideas/ideas";
@@ -31,8 +33,9 @@ const IdeasPage = async () => {
   return (
     <div className="project">
       <div className="crumbs"><strong>Ideas</strong> <span className="muted">· what could your footage become?</span></div>
+      <ProjectStream project={IDEAS_SPACE}>
       <div className="project-grid">
-        <ProjectConsole project={IDEAS_SPACE} initialEvents={readConversation(IDEAS_SPACE)} initialBusy={agentRunner().isBusy(IDEAS_SPACE)}
+        <ProjectConsole initialEvents={readConversation(editConversation(IDEAS_SPACE))} initialBusy={agentRunner().isBusy(editConversation(IDEAS_SPACE))}
           emptyHint={IDEAS_HINT} quickReplies={IDEAS_REPLIES} />
         <aside className="side">
           <div className="card">
@@ -57,6 +60,7 @@ const IdeasPage = async () => {
           </div>
         </aside>
       </div>
+      </ProjectStream>
     </div>
   );
 };

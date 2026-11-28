@@ -5,6 +5,8 @@
  */
 import { randomUUID } from "node:crypto";
 
+import { conversationKey, SCOPES, type Scope } from "@/server/agent/conversations";
+
 export type Decision = { behavior: "allow" } | { behavior: "deny"; message: string };
 
 interface Pending {
@@ -39,3 +41,7 @@ export const resolveApproval = (project: string, id: string, decision: Decision)
 
 export const pendingFor = (project: string): string[] =>
   [...pending.values()].filter((p) => p.project === project).map((p) => p.id);
+
+/** Which of a project's conversations wait for the creator's answer now (banners, the projects page). */
+export const waitingScopes = (owner: string): Scope[] =>
+  SCOPES.filter((scope) => pendingFor(conversationKey({ owner, scope })).length > 0);

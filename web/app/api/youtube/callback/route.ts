@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { logger } from "@/server/logging/logger";
 import { finishSignIn, loadClient } from "@/server/youtube/googleAuth";
-import { forgetChannel } from "@/server/youtube/youtubeService";
+import { forgetChannel, uploader } from "@/server/youtube/youtubeService";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export const GET = async (request: Request) => {
     await finishSignIn(client, url.searchParams.get("code") ?? "", url.searchParams.get("state") ?? "");
     forgetChannel();
     logger.info("youtube", "connected");
+    uploader().followUnsettled(); // checks that stopped for want of a sign-in pick up again
     return back("connected=1");
   } catch (error) {
     logger.warn("youtube", "sign-in failed", error);

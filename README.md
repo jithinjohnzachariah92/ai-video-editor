@@ -86,13 +86,20 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
 - Renders refuse to start when the disk can't hold them.
 - **YouTube (uploads are always private):** every video you approved has a **Publish to YouTube** button on
   the projects page (it shows *Uploading 40%*, *Upload stopped* or *On YouTube* as things move). It opens
-  that video's YouTube page: the approved render, a preview of how it shows on YouTube, and the package
-  (title, description, tags, category, languages, made-for-kids and altered-content answers, thumbnail
-  options). **Ask the agent to prepare it** writes the package following
-  `docs/agent/packaging_for_youtube.md` and your playbook; edit anything, pick a thumbnail, **Approve
-  package**, then **Upload to YouTube (private)**. Uploads continue after a dropped connection, sleep or a
-  restart. Make a video public, or schedule it, in YouTube Studio. Upload a long video before its shorts so
-  their descriptions can link to it.
+  that video's YouTube page: its own **YouTube chat**, the approved render, a preview of how it shows on
+  YouTube, and the package (title, description, tags, category, languages, made-for-kids and
+  altered-content answers, thumbnail options). Ask the YouTube chat to prepare or change the package
+  ("make the title shorter", "remake thumbnail 1"); it follows `docs/agent/packaging_for_youtube.md` and your
+  playbook, and can only make thumbnails and save this video's package (edits and renders stay in the project
+  chat). Edit anything yourself, pick a thumbnail, **Approve package**, then **Upload to YouTube (private)**.
+  The card shows the upload's speed and time left, then follows YouTube's own processing (SD, HD, 4K,
+  checks) until it's ready, or shows YouTube's reason if it isn't; a desktop notification (allow it when you
+  upload) opens YouTube Studio when each step finishes. Uploads and those checks continue after a dropped
+  connection, sleep or a restart. Make a video public, or schedule it, in YouTube Studio. Upload a long video
+  before its shorts so their descriptions can link to it.
+- **Two chats per video, answers where you are:** the project chat (edits, renders) and the YouTube chat
+  (packaging) each ask their questions on their own page. If the other one is waiting for you, a banner links
+  to it, and the projects page marks the row *needs your answer*.
 - **YouTube account page** (one-time setup): in Google Cloud, create a project, enable *YouTube Data API v3*,
   set up the OAuth consent screen (add yourself as a test user; publishing the app avoids sign-ins that
   expire after 7 days), and create an OAuth client of type **Desktop app**. Paste its JSON on the YouTube

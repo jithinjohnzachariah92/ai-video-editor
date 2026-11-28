@@ -27,7 +27,7 @@ export interface OAuthClient {
 
 export class ReconnectNeeded extends Error {
   constructor(detail: string) {
-    super(`YouTube needs reconnecting (${detail}). Open the YouTube page in the studio and click Connect. ` +
+    super(`YouTube needs reconnecting (${detail}). Open YouTube account in the studio and click Connect. ` +
       "While the Google project is in Testing, sign-ins last 7 days.");
   }
 }

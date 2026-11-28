@@ -66,7 +66,7 @@ describe("ideas", () => {
     expect(assertConversationName(IDEAS_SPACE)).toBe(IDEAS_SPACE);
     expect(() => assertProjectName(IDEAS_SPACE)).toThrow();
     expect(() => assertConversationName("_other")).toThrow();
-    expect(studioContext(IDEAS_SPACE)).toContain("Ideas space");
-    expect(studioContext("reel")).toContain('project "reel"');
+    expect(studioContext({ owner: IDEAS_SPACE, scope: "edit" })).toContain("Ideas space");
+    expect(studioContext({ owner: "reel", scope: "edit" })).toContain('project "reel"');
   });
 });

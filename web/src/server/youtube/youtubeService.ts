@@ -2,6 +2,9 @@
  * The studio's YouTube services, process-wide (on globalThis like the other singletons): the uploader,
  * the cached channel identity, and the daily upload count (YouTube resets quotas at midnight Pacific).
  */
+import { now } from "@/server/agent/agentEvents";
+import { conversation, projectChannel } from "@/server/agent/conversations";
+import { publish } from "@/server/agent/eventBus";
 import { postNotice } from "@/server/agent/notices";
 import { getDb } from "@/server/db/client";
 import { accessToken, isConnected, loadClient } from "@/server/youtube/googleAuth";
@@ -22,7 +25,10 @@ export const uploader = (): Uploader =>
     getDb,
     token: () => accessToken(),
     fetchFn: fetch,
-    notice: postNotice,
+    // upload news belongs to the YouTube chat
+    notice: (project, notice) => postNotice(conversation(project, "youtube"), notice),
+    // every page of the project re-reads the upload (progress bar, projects page button)
+    changed: (project) => publish(projectChannel(project), { at: now(), kind: "upload" }),
     projectOf: (upload) => projectNameOf(getDb(), upload),
   }));
 

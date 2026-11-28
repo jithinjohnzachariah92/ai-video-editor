@@ -11,6 +11,7 @@ import { readConversation } from "@/server/agent/conversationLog";
 import { subscribe } from "@/server/agent/eventBus";
 import { openDatabase } from "@/server/db/client";
 import { latestSessionId } from "@/server/agent/sessionStore";
+import { editConversation, type Conversation } from "@/server/agent/conversations";
 
 const init = (source = "oauth", session = "sess-1") =>
   ({ type: "system", subtype: "init", session_id: session, model: "claude-opus-5-5", apiKeySource: source }) as unknown as SDKMessage;
@@ -23,6 +24,7 @@ const result = () =>
 
 describe("agent runner", () => {
   let project: string;
+  let chat: Conversation;
   let calls: { prompt: string; options: Options }[];
   let db: ReturnType<typeof openDatabase>;
 
@@ -30,6 +32,7 @@ describe("agent runner", () => {
     const home = mkdtempSync(join(tmpdir(), "studio-"));
     process.env.AVE_HOME = home;
     project = `p${Math.random().toString(36).slice(2)}`;
+    chat = editConversation(project);
     calls = [];
     db = openDatabase(join(home, "studio.db"));
   });
@@ -51,20 +54,20 @@ describe("agent runner", () => {
       yield toolResult("t1", "185 clips");
       yield result();
     });
-    await r.sendMessage(project, "make a reel");
+    await r.sendMessage(chat, "make a reel");
     expect(seen.map((e) => e.kind).filter((k) => k !== "activity"))
       .toEqual(["user", "status", "session", "assistant_text", "tool_call", "tool_result", "turn_done", "status"]);
     expect(seen.filter((e) => e.kind === "activity").at(-1)).toMatchObject({ activity: null }); // cleared at the end
     expect(seen.find((e) => e.kind === "tool_call")).toMatchObject({ summary: "bin/ave scan raw" });
-    expect(latestSessionId(db, project)).toBe("sess-1");
-    expect(readConversation(project).map((e) => e.kind)).toEqual(["user", "session", "assistant_text", "tool_call", "tool_result", "turn_done"]);
+    expect(latestSessionId(db, chat)).toBe("sess-1");
+    expect(readConversation(chat).map((e) => e.kind)).toEqual(["user", "session", "assistant_text", "tool_call", "tool_result", "turn_done"]);
   });
 
   it("passes the agent options: repo cwd, media dir, no API keys, pre-approved toolkit, resume", async () => {
     process.env.ANTHROPIC_API_KEY = "sk-test";
     const r = runner(async function* () { yield init("oauth", "sess-9"); yield result(); });
-    await r.sendMessage(project, "first");
-    await r.sendMessage(project, "second");
+    await r.sendMessage(chat, "first");
+    await r.sendMessage(chat, "second");
     delete process.env.ANTHROPIC_API_KEY;
     const [first, second] = calls.map((c) => c.options);
     expect(first.cwd).toBe("/repo");
@@ -82,11 +85,11 @@ describe("agent runner", () => {
     subscribe(project, (e) => seen.push(e));
     let continued = false;
     const r = runner(async function* () { yield init("ANTHROPIC_API_KEY"); continued = true; yield result(); });
-    await r.sendMessage(project, "go");
+    await r.sendMessage(chat, "go");
     expect(continued).toBe(false);
     const error = seen.find((e) => e.kind === "error");
     expect(error && "message" in error && error.message).toContain(NOT_ON_SUBSCRIPTION);
-    expect(latestSessionId(db, project)).toBeUndefined();
+    expect(latestSessionId(db, chat)).toBeUndefined();
   });
 
   it("allows read-only tools without an approval card", async () => {
@@ -98,7 +101,7 @@ describe("agent runner", () => {
       decision = await opts.canUseTool!("Read", { file_path: "CLAUDE.md" }, { signal: new AbortController().signal } as never);
       yield result();
     });
-    await r.sendMessage(project, "look");
+    await r.sendMessage(chat, "look");
     expect(decision).toMatchObject({ behavior: "allow" });
     expect(seen.some((e) => e.kind === "approval_request")).toBe(false);
   });
@@ -116,7 +119,7 @@ describe("agent runner", () => {
         { signal: new AbortController().signal, toolUseID: "u1", requestId: "q1" } as never);
       yield result();
     });
-    await r.sendMessage(project, "write the storyboard");
+    await r.sendMessage(chat, "write the storyboard");
     expect(seen.find((e) => e.kind === "approval_request")).toMatchObject({ toolName: "Write", summary: "/media/projects/x/storyboard.json" });
     expect(seen.find((e) => e.kind === "approval_resolved")).toMatchObject({ behavior: "deny" });
     expect(decision).toEqual({ behavior: "deny", message: "not now" });
@@ -130,14 +133,14 @@ describe("agent runner", () => {
       if (options.abortController!.signal.aborted) throw new Error("aborted");
       yield result();
     });
-    const turn = r.sendMessage(project, "long job");
+    const turn = r.sendMessage(chat, "long job");
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(r.isBusy(project)).toBe(true);
-    await expect(r.sendMessage(project, "another")).rejects.toThrow(/already working/);
-    expect(r.interrupt(project)).toBe(true);
+    expect(r.isBusy(chat)).toBe(true);
+    await expect(r.sendMessage(chat, "another")).rejects.toThrow(/already working/);
+    expect(r.interrupt(chat)).toBe(true);
     await turn;
-    expect(r.isBusy(project)).toBe(false);
-    expect(readConversation(project).at(-1)).toMatchObject({ kind: "turn_done", ok: false, error: "Stopped." });
+    expect(r.isBusy(chat)).toBe(false);
+    expect(readConversation(chat).at(-1)).toMatchObject({ kind: "turn_done", ok: false, error: "Stopped." });
     release?.();
   });
 });

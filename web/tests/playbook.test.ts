@@ -16,7 +16,7 @@ describe("playbook in the agent's instructions", () => {
 
   it("is empty without a playbook", () => {
     expect(playbookContext()).toBe("");
-    expect(studioContext("reel")).not.toContain("Creator's playbook");
+    expect(studioContext({ owner: "reel", scope: "edit" })).not.toContain("Creator's playbook");
   });
 
   it("includes every file, without the template comments, in projects and the Ideas space", () => {
@@ -27,8 +27,8 @@ describe("playbook in the agent's instructions", () => {
     expect(context).toContain("--- house_style.md ---");
     expect(context).toContain("- 30 s by default.");
     expect(context).not.toContain("how to use");
-    expect(studioContext("reel")).toContain("Every export is 4K.");
-    expect(studioContext(IDEAS_SPACE)).toContain("30 s by default");
+    expect(studioContext({ owner: "reel", scope: "edit" })).toContain("Every export is 4K.");
+    expect(studioContext({ owner: IDEAS_SPACE, scope: "edit" })).toContain("30 s by default");
   });
 
   it("is capped so a runaway file can't crowd out the context", () => {

@@ -227,12 +227,14 @@ h2.inline { display: inline; }
 a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; text-decoration: none; }
 .btn.busy { border-color: var(--accent, #5b7cfa); color: var(--accent, #5b7cfa); }
 .btn.warn { border-color: #f5b942; color: #f5b942; }
-.youtube-grid { grid-template-columns: minmax(0, 1fr) minmax(380px, 1.1fr); }
-@media (max-width: 1000px) { .youtube-grid { grid-template-columns: 1fr; } }
-.pulse { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; }
 .card.narrow { max-width: 560px; }
 .yt-preview { max-width: 360px; }
 .yt-preview img, .yt-preview-empty { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #111; display: grid; place-items: center; }
 .yt-preview-vertical { max-width: 200px; }
 .yt-preview-vertical img, .yt-preview-vertical .yt-preview-empty { aspect-ratio: 9 / 16; }
 .yt-preview-title { margin-top: 8px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.warn-badge { border-color: #f5b942; color: #f5b942; text-decoration: none; margin-top: 4px; display: inline-block; }
+.yt-status { display: grid; gap: 8px; padding: 10px 12px; margin: 8px 0 12px; border-radius: 8px; background: rgba(91,124,250,0.08); }
+.yt-status-ready { background: rgba(80,200,120,0.08); }
+.yt-status-problem { background: rgba(240,90,90,0.1); }
+.yt-status .btn { justify-self: start; }

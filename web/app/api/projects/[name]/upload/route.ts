@@ -1,23 +1,22 @@
 import { getDb } from "@/server/db/client";
 import { errorResponse, json, projectName, type ProjectParams } from "@/server/http";
 import { projectReadiness } from "@/server/youtube/projectReadiness";
-import { latestUpload } from "@/server/youtube/uploadStore";
+import { loadProject } from "@/server/workspace/projects";
+import { currentRenderUpload, toUploadView } from "@/server/youtube/uploadStore";
 import { uploader } from "@/server/youtube/youtubeService";
 
 export const dynamic = "force-dynamic";
 
-const view = (name: string) => {
-  const upload = latestUpload(getDb(), name);
-  return upload ? {
-    id: upload.id, runId: upload.runId, status: upload.status, bytesSent: upload.bytesSent, totalBytes: upload.totalBytes,
-    youtubeId: upload.youtubeId, error: upload.error, thumbnailStatus: upload.thumbnailStatus, thumbnailError: upload.thumbnailError,
-  } : null;
+/** The current render's newest upload, as the pages show it. */
+const view = async (name: string) => {
+  const upload = currentRenderUpload(getDb(), name, (await loadProject(name))?.lastRender?.runId);
+  return upload ? toUploadView(upload) : null;
 };
 
-/** The project's latest upload (polled by the page while it runs). */
+/** The project's current upload (read again whenever the server announces an `upload` change). */
 export const GET = async (_request: Request, context: ProjectParams) => {
   try {
-    return json({ upload: view(await projectName(context)) });
+    return json({ upload: await view(await projectName(context)) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -31,7 +30,7 @@ export const POST = async (_request: Request, context: ProjectParams) => {
     if (!readiness) return json({ error: "No such project." }, 404);
     if (readiness.blockers.length) return json({ error: readiness.blockers.join(" ") }, 409);
     await uploader().start(name, readiness);
-    return json({ upload: view(name) }, 202);
+    return json({ upload: await view(name) }, 202);
   } catch (error) {
     return errorResponse(error);
   }

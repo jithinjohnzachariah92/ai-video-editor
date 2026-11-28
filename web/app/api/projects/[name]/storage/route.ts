@@ -13,7 +13,7 @@ export const POST = async (request: Request, context: ProjectParams) => {
     const name = await projectName(context);
     const action = (await readJson<{ action: StorageAction }>(request)).action;
     if (!action || !ACTIONS.includes(action)) return json({ error: `action must be one of ${ACTIONS.join(", ")}` }, 400);
-    if (action !== "unarchive" && agentRunner().isBusy(name)) {
+    if (action !== "unarchive" && agentRunner().isProjectBusy(name)) {
       return json({ error: "The agent is working on this project; stop it before clearing its files." }, 409);
     }
     return json(await applyStorageAction(getDb(), name, action));

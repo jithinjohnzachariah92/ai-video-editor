@@ -17,7 +17,7 @@ import { open, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { now } from "@/server/agent/agentEvents";
-import { listenerCount, publish } from "@/server/agent/eventBus";
+import { audienceCount, publish } from "@/server/agent/eventBus";
 import { listRunFiles, parseRunEvents, readRunEvents, summarizeRun, type RunEvent, type RunSummary } from "@/server/events/runEvents";
 import { withLiveness } from "@/server/events/runLiveness";
 import { logger } from "@/server/logging/logger";
@@ -184,7 +184,7 @@ export const currentRun = async (key: string): Promise<RunSummary | null> => {
 };
 
 const poll = async (key: string, watch: Watch) => {
-  if (listenerCount(key) === 0) {
+  if (audienceCount(key) === 0) {
     clearInterval(watch.timer);
     watches.delete(key);
     return;

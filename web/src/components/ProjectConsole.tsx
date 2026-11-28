@@ -1,16 +1,21 @@
 "use client";
 
 /**
- * The project console: talk to the agent, watch every step it takes, answer approvals, and follow
- * renders live. History comes from GET /history; live events from the SSE stream. On every
- * (re)connect the history is reloaded, so nothing is missed if the connection drops.
+ * A conversation's console: talk to the agent, watch every step it takes, answer approvals, and follow
+ * renders live. History comes from GET /history; live events from the page's stream (ProjectStream).
+ * On every (re)connect the history is reloaded, so nothing is missed if the connection drops.
+ * The project chat and the YouTube chat are the same console with a different scope; when the other
+ * chat of the project waits for an answer, a banner links there.
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { ActivityBar, RunBar, type TimedActivity } from "@/components/LiveStatus";
+import { conversationApi, useProjectStream, useStreamEvents } from "@/components/ProjectStream";
 import type { RunSummary } from "@/lib/runSummary";
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
+import { SCOPE_LABELS, scopePath, type Scope } from "@/server/agent/conversations";
 
 interface QuickReply {
   label: string;
@@ -20,7 +25,6 @@ interface QuickReply {
 }
 
 interface Props {
-  project: string;
   initialEvents: AgentUiEvent[];
   initialBusy: boolean;
   /** Shown before the first message. */
@@ -41,7 +45,6 @@ const QUICK_REPLIES: QuickReply[] = [
   { label: "What's next?", text: "What are you waiting for from me, and what's the next step?" },
 ];
 
-const api = (project: string, path: string) => `/api/projects/${encodeURIComponent(project)}${path}`;
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -95,14 +98,16 @@ const Approval = ({ event, resolved, onDecide }: {
   </div>
 );
 
-export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint = PROJECT_HINT, quickReplies = QUICK_REPLIES }: Props) => {
+export const ProjectConsole = ({ initialEvents, initialBusy, emptyHint = PROJECT_HINT, quickReplies = QUICK_REPLIES }: Props) => {
   const router = useRouter();
+  const { project, scope, connected, connection } = useProjectStream();
+  const api = useCallback((p: string, path: string) => conversationApi(p, scope, path), [scope]);
+  const [waiting, setWaiting] = useState<Scope[]>([]);
   const [events, setEvents] = useState<AgentUiEvent[]>(initialEvents);
   const [run, setRun] = useState<RunSummary | null>(null);
   const [activity, setActivity] = useState<TimedActivity | null>(null);
   const [interrupted, setInterrupted] = useState<{ startedAt: string; endedAt: string | null } | null>(null);
   const [busy, setBusy] = useState(initialBusy);
-  const [connected, setConnected] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -116,43 +121,39 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint 
     setEvents(data.events);
     setBusy(data.busy);
     setInterrupted(data.interruptedTurn);
-  }, [project]);
+  }, [project, api]);
 
-  // Server-rendered panels (storyboard, latest render, shorts, ideas) re-render when the server says
-  // the files behind them changed (`changed` events from the project watcher). useEffectEvent keeps
-  // the stream independent of the router, so a refresh never reconnects it.
-  const refreshPanels = useEffectEvent(() => router.refresh());
+  // Server-rendered panels (storyboard, latest render, shorts, ideas, the package) re-render when the
+  // server says the files behind them changed (`changed` events from the project watcher).
 
   useEffect(() => {
-    const source = new EventSource(api(project, "/stream"));
-    source.onopen = () => {
-      setConnected(true);
-      void loadHistory();
-    };
-    source.onerror = () => setConnected(false);
-    source.onmessage = (message) => {
-      const event = JSON.parse(message.data) as AgentUiEvent;
-      if (event.kind === "status") {
+    if (connection > 0) void loadHistory();
+  }, [connection, loadHistory]);
+
+  useStreamEvents((event) => {
+    switch (event.kind) {
+      case "status":
         setBusy(event.busy);
         if (event.busy) setInterrupted(null);
         return;
-      }
-      if (event.kind === "activity") {
+      case "activity":
         setActivity(event.activity ? { activity: event.activity, receivedAt: performance.now() } : null);
         return;
-      }
-      if (event.kind === "run") {
+      case "run":
         setRun(event.summary);
         return;
-      }
-      if (event.kind === "changed") {
-        refreshPanels();
+      case "attention":
+        setWaiting(event.waiting);
         return;
-      }
-      setEvents((previous) => [...previous, event]);
-    };
-    return () => source.close();
-  }, [project, loadHistory]);
+      case "changed":
+        router.refresh();
+        return;
+      case "upload":
+        return; // the YouTube card follows uploads itself
+      default:
+        setEvents((previous) => [...previous, event]);
+    }
+  });
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -246,7 +247,13 @@ export const ProjectConsole = ({ project, initialEvents, initialBusy, emptyHint 
         <button type="button" className="btn ghost small" onClick={() => void newConversation()} disabled={busy}>New conversation</button>
       </div>
 
-      {run && <RunBar run={run} onStop={() => void runAction("stop")} onResume={() => void runAction("resume")} />}
+      {waiting.filter((s) => s !== scope).map((other) => (
+        <div key={other} className="banner warn-banner">
+          The {SCOPE_LABELS[other]} is waiting for your answer.
+          <Link className="btn small primary" href={scopePath({ owner: project, scope: other })}>Open it</Link>
+        </div>
+      ))}
+      {run && scope === "edit" && <RunBar run={run} onStop={() => void runAction("stop")} onResume={() => void runAction("resume")} />}
       {interrupted && !busy && (
         <div className="banner warn-banner">
           The agent was cut off at {time(interrupted.endedAt ?? interrupted.startedAt)} before it finished (the studio stopped:
