@@ -205,3 +205,34 @@ h2.inline { display: inline; }
 /* playbook */
 .playbook-file { margin: 16px 0; }
 .playbook-text { white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.55; margin: 0; }
+.badge.stage-uploaded { background: rgba(255,80,80,0.15); color: #ff9a9a; }
+
+/* YouTube */
+.youtube-connection .step { margin: 10px 0 16px; }
+.ok-banner { background: rgba(80,200,120,0.12); }
+.package-title { font-size: 16px; font-weight: 600; margin: 2px 0 10px; }
+.package-description { white-space: pre-wrap; font-family: inherit; font-size: 13px; max-height: 220px; overflow: auto;
+  background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 6px; margin: 2px 0 10px; }
+.package-edit { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.package-edit input:not([type=checkbox]) { width: 100%; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.thumb { padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; overflow: hidden; }
+.thumb img { width: 100%; display: block; }
+.thumb-chosen { border-color: var(--accent, #5b7cfa); }
+.blockers { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.upload-progress { margin: 10px 0; }
+.upload-action { margin-top: 12px; }
+
+/* YouTube page and the landing page's call to action */
+a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; text-decoration: none; }
+.btn.busy { border-color: var(--accent, #5b7cfa); color: var(--accent, #5b7cfa); }
+.btn.warn { border-color: #f5b942; color: #f5b942; }
+.youtube-grid { grid-template-columns: minmax(0, 1fr) minmax(380px, 1.1fr); }
+@media (max-width: 1000px) { .youtube-grid { grid-template-columns: 1fr; } }
+.pulse { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; }
+.card.narrow { max-width: 560px; }
+.yt-preview { max-width: 360px; }
+.yt-preview img, .yt-preview-empty { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #111; display: grid; place-items: center; }
+.yt-preview-vertical { max-width: 200px; }
+.yt-preview-vertical img, .yt-preview-vertical .yt-preview-empty { aspect-ratio: 9 / 16; }
+.yt-preview-title { margin-top: 8px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

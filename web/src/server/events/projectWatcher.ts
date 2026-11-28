@@ -39,7 +39,7 @@ export const setRunSettledHandler = (handler: RunSettledHandler): void => {
   handlers.__studioRunSettled = handler;
 };
 
-export type Topic = "storyboard" | "renders" | "proposals" | "projects" | "ideas";
+export type Topic = "storyboard" | "renders" | "proposals" | "youtube" | "projects" | "ideas";
 
 /**
  * The files behind each topic, as entries to fingerprint: a path (its mtime and size), "dir:<path>"
@@ -55,6 +55,8 @@ export const topicFiles = (key: string): Partial<Record<Topic, string[]>> => {
     storyboard: [join(dir, "storyboard.json"), join(dir, "project.json")],
     renders: [`dir:${join(dir, "renders")}`],
     proposals: [join(dir, "shorts_proposals.json")],
+    // the YouTube package and thumbnail options the agent writes (the YouTube page shows them)
+    youtube: [join(dir, "package.json"), `dir:${join(dir, "thumbnails")}`],
     // other projects appear, change or render (the Shorts card lists the ones linked to this one)
     projects: [`others:${projects}|${key}`],
   };

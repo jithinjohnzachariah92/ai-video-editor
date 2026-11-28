@@ -1,0 +1,74 @@
+/**
+ * The studio's YouTube services, process-wide (on globalThis like the other singletons): the uploader,
+ * the cached channel identity, and the daily upload count (YouTube resets quotas at midnight Pacific).
+ */
+import { postNotice } from "@/server/agent/notices";
+import { getDb } from "@/server/db/client";
+import { accessToken, isConnected, loadClient } from "@/server/youtube/googleAuth";
+import { createUploader, type Uploader } from "@/server/youtube/uploader";
+import { projectNameOf, uploadsSince } from "@/server/youtube/uploadStore";
+import { myChannel } from "@/server/youtube/youtubeApi";
+
+export const DAILY_UPLOAD_LIMIT = 100;
+const CHANNEL_TTL_MS = 10 * 60 * 1000;
+
+const store = globalThis as typeof globalThis & {
+  __studioUploader?: Uploader;
+  __studioChannel?: { at: number; value: { id: string; title: string } | null };
+};
+
+export const uploader = (): Uploader =>
+  (store.__studioUploader ??= createUploader({
+    getDb,
+    token: () => accessToken(),
+    fetchFn: fetch,
+    notice: postNotice,
+    projectOf: (upload) => projectNameOf(getDb(), upload),
+  }));
+
+/** Start of today in Pacific time, as an ISO instant (YouTube's quota day). */
+export const pacificDayStart = (now = new Date()): string => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(now).map((p) => [p.type, p.value]));
+  const wallAsUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  const offset = wallAsUtc - Math.floor(now.getTime() / 1000) * 1000;            // Pacific minus UTC, in ms
+  const midnightWall = Date.UTC(+parts.year, +parts.month - 1, +parts.day);
+  return new Date(midnightWall - offset).toISOString().replace(/\.\d{3}Z$/, "Z");
+};
+
+export interface ConnectionStatus {
+  clientConfigured: boolean;
+  connected: boolean;
+  channel: { id: string; title: string } | null;
+  uploadsToday: number;
+  uploadLimit: number;
+  error: string | null;
+}
+
+export const connectionStatus = async (fresh = false): Promise<ConnectionStatus> => {
+  const [client, connected] = await Promise.all([loadClient().catch(() => null), isConnected().catch(() => false)]);
+  let channel = null;
+  let error: string | null = null;
+  if (connected) {
+    const cached = store.__studioChannel;
+    if (!fresh && cached && Date.now() - cached.at < CHANNEL_TTL_MS) channel = cached.value;
+    else {
+      try {
+        channel = await myChannel(await accessToken(), fetch);
+        store.__studioChannel = { at: Date.now(), value: channel };
+      } catch (e) {
+        error = (e as Error).message;
+      }
+    }
+  }
+  return {
+    clientConfigured: Boolean(client), connected, channel, error,
+    uploadsToday: uploadsSince(getDb(), pacificDayStart()), uploadLimit: DAILY_UPLOAD_LIMIT,
+  };
+};
+
+export const forgetChannel = (): void => {
+  store.__studioChannel = undefined;
+};

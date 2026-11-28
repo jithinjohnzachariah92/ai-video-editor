@@ -6,7 +6,8 @@ import { notFound } from "next/navigation";
 import { AskAgentButton } from "@/components/AskAgentButton";
 import { ProjectConsole } from "@/components/ProjectConsole";
 import { ApprovalControl, PurposeControl } from "@/components/ProjectControls";
-import { STAGE_LABELS } from "@/lib/projectStage";
+import { doneUploadFor } from "@/server/youtube/uploadStore";
+import { hasYouTubePage, STAGE_LABELS, youTubePagePath } from "@/lib/projectStage";
 import { getDb } from "@/server/db/client";
 import { approvedRunId } from "@/server/publishing/publishApproval";
 import { stageOf } from "@/server/workspace/projectStages";
@@ -109,7 +110,8 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
   const shorts = everyone.filter((p) => p.parent === name);
   const chapters = project.lastRender?.chapters ?? [];
   const approved = approvedRunId(getDb(), name);
-  const stage = stageOf(project, approved);
+  const uploadedRun = project.lastRender ? doneUploadFor(getDb(), name, project.lastRender.runId)?.runId ?? null : null;
+  const stage = stageOf(project, approved, uploadedRun);
   const testVideo = project.lastTest?.outputPath ? toMediaUrl(project.lastTest.outputPath) : null;
   const video = project.lastRender?.outputPath ? toMediaUrl(project.lastRender.outputPath) : null;
   const sheet = project.lastRender?.outputPath ? toMediaUrl(project.lastRender.outputPath.replace(/\.mp4$/, ".check.jpg")) : null;
@@ -147,6 +149,11 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
                 {stage.notes.includes("edited_since_render") && <p className="muted small">The storyboard changed after this render: render again to approve.</p>}
                 {stage.notes.includes("approval_outdated") && <p className="muted small">You approved an earlier render; this one needs approving.</p>}
                 <ApprovalControl project={name} runId={project.lastRender.runId} approved={stage.stage === "ready"} canApprove={stage.canApprove} />
+                {hasYouTubePage(stage.stage) && (
+                  <Link className="btn primary" href={youTubePagePath(name)}>
+                    {stage.stage === "uploaded" ? "Open its YouTube page" : "Publish to YouTube"}
+                  </Link>
+                )}
               </>
             )}
             {chapters.length > 0 && (

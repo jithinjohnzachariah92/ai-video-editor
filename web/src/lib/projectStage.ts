@@ -9,10 +9,11 @@
  *   rendering  a final render is running
  *   rendered   a final 4K render exists, waiting for the creator's approval
  *   ready      the creator approved this exact render for YouTube, and nothing changed since
+ *   uploaded   this render is on YouTube (private until the creator publishes it there)
  *
  * Archived projects keep their stage; the page lists them separately.
  */
-export type Stage = "test" | "draft" | "legacy" | "rendering" | "rendered" | "ready";
+export type Stage = "test" | "draft" | "legacy" | "rendering" | "rendered" | "ready" | "uploaded";
 
 export interface StageInput {
   purpose: "video" | "test";
@@ -25,6 +26,8 @@ export interface StageInput {
   /** When the storyboard was last written (ISO), to tell edits made after the render. */
   storyboardChangedAt: string | null;
   hasLegacyExport: boolean;
+  /** The run id of a render already uploaded to YouTube, if any. */
+  uploadedRunId?: string | null;
 }
 
 export interface StageResult {
@@ -39,6 +42,7 @@ export const projectStage = (input: StageInput): StageResult => {
   if (input.purpose === "test") return { stage: "test", notes: [], canApprove: false };
   if (input.renderingNow) return { stage: "rendering", notes: [], canApprove: false };
   const render = input.lastRender;
+  if (render && input.uploadedRunId === render.runId) return { stage: "uploaded", notes: [], canApprove: false };
   if (!render) return { stage: input.hasLegacyExport ? "legacy" : "draft", notes: [], canApprove: false };
   const notes: StageResult["notes"] = [];
   const edited = input.storyboardChangedAt !== null && Date.parse(input.storyboardChangedAt) > Date.parse(render.renderedAt);
@@ -52,5 +56,37 @@ export const projectStage = (input: StageInput): StageResult => {
 
 export const STAGE_LABELS: Record<Stage, string> = {
   test: "test", draft: "draft", legacy: "rendered before records", rendering: "rendering",
-  rendered: "awaiting your approval", ready: "ready to publish",
+  rendered: "awaiting your approval", ready: "ready to publish", uploaded: "on YouTube (private)",
 };
+
+/**
+ * Whether a project has a YouTube page: its final render is approved for YouTube, or already uploaded.
+ * The landing page's call to action and the YouTube page's own guard both use this one rule.
+ */
+export const hasYouTubePage = (stage: Stage): boolean => stage === "ready" || stage === "uploaded";
+
+/** The newest upload of the project's current render, as much as the call to action needs. */
+export interface UploadState {
+  status: "uploading" | "done" | "failed" | "cancelled";
+  bytesSent: number;
+  totalBytes: number;
+}
+
+export interface YouTubeAction {
+  label: string;
+  tone: "primary" | "busy" | "warn" | "plain";
+}
+
+/** What the landing page's YouTube button says for a project, or null when it has no YouTube page. */
+export const youTubeAction = (stage: Stage, upload: UploadState | null): YouTubeAction | null => {
+  if (!hasYouTubePage(stage)) return null;
+  if (stage === "uploaded" || upload?.status === "done") return { label: "On YouTube", tone: "plain" };
+  if (upload?.status === "uploading") {
+    const percent = upload.totalBytes ? Math.floor((upload.bytesSent / upload.totalBytes) * 100) : 0;
+    return { label: `Uploading ${percent}%`, tone: "busy" };
+  }
+  if (upload?.status === "failed") return { label: "Upload stopped", tone: "warn" };
+  return { label: "Publish to YouTube", tone: "primary" };
+};
+
+export const youTubePagePath = (project: string): string => `/projects/${encodeURIComponent(project)}/youtube`;

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { NewProjectForm } from "@/components/NewProjectForm";
 import { StorageActions } from "@/components/StorageActions";
-import { STAGE_LABELS, type Stage } from "@/lib/projectStage";
+import { STAGE_LABELS, youTubeAction, youTubePagePath, type Stage } from "@/lib/projectStage";
 import { getDb } from "@/server/db/client";
 import { paths } from "@/server/workspace/paths";
 import { stageProjects, type StagedProject } from "@/server/workspace/projectStages";
@@ -36,7 +36,20 @@ const RunBadge = ({ project }: { project: ProjectOverview }) => {
 
 const StageBadge = ({ stage }: { stage: Stage }) => <span className={`badge stage-${stage}`}>{STAGE_LABELS[stage]}</span>;
 
-const Row = ({ item, depth, parentInSection }: { item: StagedProject; depth: 0 | 1; parentInSection: boolean }) => {
+const TONE_CLASS = { primary: "btn primary small", busy: "btn small busy", warn: "btn small warn", plain: "btn ghost small" } as const;
+
+/** The way to this project's YouTube page; only approved or uploaded videos have one. */
+const YouTubeCta = ({ item }: { item: StagedProject }) => {
+  const action = youTubeAction(item.stage.stage, item.upload);
+  if (!action) return null;
+  return (
+    <Link className={TONE_CLASS[action.tone]} href={youTubePagePath(item.project.name)}>
+      {action.tone === "busy" && <span className="spinner small" aria-hidden />} {action.label}
+    </Link>
+  );
+};
+
+const Row = ({ item, depth, parentInSection, youtube }: { item: StagedProject; depth: 0 | 1; parentInSection: boolean; youtube: boolean }) => {
   const { project: p, stage } = item;
   return (
     <tr className={depth ? "child" : ""}>
@@ -55,15 +68,20 @@ const Row = ({ item, depth, parentInSection }: { item: StagedProject; depth: 0 |
       <td>{formatDuration(p.lastRender?.durationSeconds)}</td>
       <td>{p.lastRender ? `${when(p.lastRender.renderedAt)} · ${p.lastRender.resolution ?? ""}` : "–"}</td>
       <td><RunBadge project={p} /></td>
+      {youtube && <td><YouTubeCta item={item} /></td>}
       <td className="num">{formatBytes(p.workingBytes)}</td>
       <td><StorageActions project={p.name} workingBytes={p.workingBytes} archived={item.archived} /></td>
     </tr>
   );
 };
 
-const STAGE_ORDER: Stage[] = ["rendering", "rendered", "legacy", "draft", "ready", "test"];
+const STAGE_ORDER: Stage[] = ["rendering", "rendered", "legacy", "draft", "ready", "uploaded", "test"];
 
-const Section = ({ title, hint, items, empty }: { title: string; hint: string; items: StagedProject[]; empty?: string }) => {
+const Section = ({ title, hint, items, empty, youtube = false }: {
+  title: string; hint: string; items: StagedProject[]; empty?: string;
+  /** Show the YouTube column (sections of approved or uploaded videos). */
+  youtube?: boolean;
+}) => {
   const byName = new Map(items.map((i) => [i.project.name, i]));
   const sorted = [...items].sort((a, b) => STAGE_ORDER.indexOf(a.stage.stage) - STAGE_ORDER.indexOf(b.stage.stage));
   const rows = groupFamilies(sorted.map((i) => i.project)).map(({ project, depth }) => ({ item: byName.get(project.name)!, depth }));
@@ -74,11 +92,11 @@ const Section = ({ title, hint, items, empty }: { title: string; hint: string; i
       {items.length === 0 ? <p className="empty small">{empty}</p> : (
         <table className="projects">
           <thead>
-            <tr><th>Project</th><th>Stage</th><th>Format</th><th>Length</th><th>Final render</th><th>Last run</th><th className="num">Working files</th><th /></tr>
+            <tr><th>Project</th><th>Stage</th><th>Format</th><th>Length</th><th>Final render</th><th>Last run</th>{youtube && <th>YouTube</th>}<th className="num">Working files</th><th /></tr>
           </thead>
           <tbody>
             {rows.map(({ item, depth }) => (
-              <Row key={item.project.name} item={item} depth={depth} parentInSection={Boolean(item.project.parent && byName.has(item.project.parent))} />
+              <Row key={item.project.name} item={item} depth={depth} parentInSection={Boolean(item.project.parent && byName.has(item.project.parent))} youtube={youtube} />
             ))}
           </tbody>
         </table>
@@ -99,7 +117,8 @@ const HomePage = async () => {
   const workingTotal = projects.reduce((sum, p) => sum + p.workingBytes, 0) + sharedBytes;
   const active = staged.filter((s) => !s.archived);
   const ready = active.filter((s) => s.stage.stage === "ready");
-  const inProgress = active.filter((s) => !["ready", "test"].includes(s.stage.stage));
+  const inProgress = active.filter((s) => !["ready", "uploaded", "test"].includes(s.stage.stage));
+  const onYouTube = active.filter((s) => s.stage.stage === "uploaded");
   const tests = active.filter((s) => s.stage.stage === "test");
   const archived = staged.filter((s) => s.archived);
 
@@ -118,6 +137,7 @@ const HomePage = async () => {
         </div>
         <dl className="stats">
           <div><dt>Ready</dt><dd>{ready.length}</dd></div>
+          <div><dt>On YouTube</dt><dd>{onYouTube.length}</dd></div>
           <div><dt>In progress</dt><dd>{inProgress.length}</dd></div>
           <div><dt>Working files</dt><dd>{formatBytes(workingTotal)}</dd></div>
           <div><dt>Free disk</dt><dd>{freeBytes === null ? "–" : formatBytes(freeBytes)}</dd></div>
@@ -125,9 +145,13 @@ const HomePage = async () => {
       </section>
       {dbError && <div className="banner error-banner">Database: {dbError}</div>}
 
-      <Section title="Ready to publish" items={ready}
-        hint="Final 4K renders you approved for YouTube. Publishing (next phase) only uploads these."
+      <Section title="Ready to publish" items={ready} youtube
+        hint="Final 4K renders you approved for YouTube. Publish to YouTube opens each video's YouTube page: package, thumbnail and private upload."
         empty="Nothing approved yet. Open a rendered video and click Approve for YouTube." />
+      {onYouTube.length > 0 && (
+        <Section title="On YouTube" items={onYouTube} youtube
+          hint="Uploaded as private. Make them public (or schedule them) in YouTube Studio when you're ready." />
+      )}
       <Section title="In progress" items={inProgress}
         hint="Drafts, renders running, and final renders waiting for your approval."
         empty="No videos in progress. Get ideas from your footage or start a new project." />

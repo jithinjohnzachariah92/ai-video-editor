@@ -41,3 +41,27 @@ class ProjectMetaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinkCommandTests(unittest.TestCase):
+    def test_link_and_unlink(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from ave.commands import link_short
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in ("long", "reel", "other_short"):
+                (root / name).mkdir()
+                (root / name / "storyboard.json").write_text("{}")
+            update_meta(root / "other_short", parent="long")
+            find = lambda name: root / name / "storyboard.json"
+            with mock.patch.object(link_short, "find_storyboard", find):
+                link_short.run_command(SimpleNamespace(short="reel", long="long", unlink=False))
+                self.assertEqual(load_meta(root / "reel")["parent"], "long")
+                for bad in (SimpleNamespace(short="reel", long="reel", unlink=False),
+                            SimpleNamespace(short="reel", long="other_short", unlink=False),
+                            SimpleNamespace(short="reel", long=None, unlink=False)):
+                    with self.assertRaises(SystemExit):
+                        link_short.run_command(bad)
+                link_short.run_command(SimpleNamespace(short="reel", long=None, unlink=True))
+                self.assertNotIn("parent", load_meta(root / "reel"))

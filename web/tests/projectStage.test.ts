@@ -3,16 +3,35 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { projectStage, type StageInput } from "@/lib/projectStage";
+import { hasYouTubePage, projectStage, youTubeAction, youTubePagePath, type StageInput } from "@/lib/projectStage";
 import { openDatabase } from "@/server/db/client";
 import { approveForPublishing, approvedRunId, withdrawApproval } from "@/server/publishing/publishApproval";
 import { stageProjects } from "@/server/workspace/projectStages";
+import { createUpload, finishUpload, updateUpload } from "@/server/youtube/uploadStore";
 import { listProjects } from "@/server/workspace/projects";
 
 const base: StageInput = {
   purpose: "video", lastRender: { runId: "r2", renderedAt: "2026-11-27T10:00:00Z", is4k: true },
   renderingNow: false, approvedRunId: null, storyboardChangedAt: "2026-11-27T09:00:00Z", hasLegacyExport: false,
 };
+
+describe("the YouTube page and its call to action", () => {
+  it("exists only for approved or uploaded videos", () => {
+    expect(["test", "draft", "legacy", "rendering", "rendered"].map((s) => hasYouTubePage(s as never))).toEqual([false, false, false, false, false]);
+    expect(hasYouTubePage("ready")).toBe(true);
+    expect(hasYouTubePage("uploaded")).toBe(true);
+    expect(youTubeAction("rendered", null)).toBeNull();
+    expect(youTubePagePath("bond street")).toBe("/projects/bond%20street/youtube");
+  });
+
+  it("says where the upload stands", () => {
+    expect(youTubeAction("ready", null)).toEqual({ label: "Publish to YouTube", tone: "primary" });
+    expect(youTubeAction("ready", { status: "uploading", bytesSent: 1, totalBytes: 4 })).toEqual({ label: "Uploading 25%", tone: "busy" });
+    expect(youTubeAction("ready", { status: "failed", bytesSent: 1, totalBytes: 4 })?.tone).toBe("warn");
+    expect(youTubeAction("ready", { status: "cancelled", bytesSent: 0, totalBytes: 4 })?.label).toBe("Publish to YouTube");
+    expect(youTubeAction("uploaded", { status: "done", bytesSent: 4, totalBytes: 4 })).toEqual({ label: "On YouTube", tone: "plain" });
+  });
+});
 
 describe("project stage", () => {
   it("moves from draft to awaiting approval to ready", () => {
@@ -73,5 +92,17 @@ describe("projects by stage, from the files", () => {
     withdrawApproval(db, "vlog", "r1");
     expect(approvedRunId(db, "vlog")).toBeNull();
     expect(stages().get("vlog")).toBe("rendered");
+  });
+
+  it("counts only uploads of the current render", async () => {
+    const db = openDatabase(join(home, "studio.db"));
+    const all = await listProjects();
+    const uploadOf = () => stageProjects(all, db).find((s) => s.project.name === "vlog")!.upload;
+    const meta = { snippet: {}, status: {}, thumbnail: null, for_render: "r0" };
+    finishUpload(db, createUpload(db, "vlog", "r0", "/x/r0.mp4", 100, meta), { status: "done", bytesSent: 100 });
+    expect(uploadOf()).toBeNull(); // an older render's upload says nothing about r1
+    const id = createUpload(db, "vlog", "r1", "/x/r1.mp4", 200, { ...meta, for_render: "r1" });
+    updateUpload(db, id, { bytesSent: 50 });
+    expect(uploadOf()).toEqual({ status: "uploading", bytesSent: 50, totalBytes: 200 });
   });
 });

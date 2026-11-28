@@ -37,6 +37,17 @@ erDiagram
 ```
 
 ## Storage
+- Built so far: `projects`, `agent_sessions`, `agent_turns`, `run_notices`, `approvals` and `uploads`.
+  The rest of the diagram is the plan for later phases.
+- A video's YouTube package is a file, `projects/<name>/package.json` (written by the agent through
+  `ave package`, edited on the video's YouTube page); thumbnail options are `projects/<name>/thumbnails/`.
+  The `PACKAGE` table in the diagram is not used.
+- `approvals.gate`: `publish` (subject = the approved render's run id) and `package` (subject =
+  `<run id>:<hash of package.json>`, so any edit to the package needs approving again).
+- `uploads`: one row per upload attempt of a final render (status `uploading|done|failed|cancelled`,
+  bytes sent, the resumable session URI, the exact metadata sent, thumbnail status, the YouTube id).
+  A render is uploaded at most once (one `done` row per run). It stands in for `PUBLICATION` until
+  analytics (phase 5) needs more.
 - `projects.kind` is `project` (a video project) or `space` (a conversation with no project, such as the
   Ideas space `_ideas`). Anything about videos filters on `kind = 'project'`.
 - Links between projects live in the storyboards (the files are the source of truth): a short's

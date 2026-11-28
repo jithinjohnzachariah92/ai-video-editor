@@ -150,6 +150,7 @@ web/
   server/events/       ave event reader, project watcher (run summaries + `changed` topics), run liveness
   server/jobs/         render supervisor (resume, finish notices), run controls (stop / resume)
   server/logging/      studio logger (terminal + rotating file)
-  server/youtube/      oauth.ts, upload.ts, analytics.ts
+  server/youtube/      googleAuth (OAuth + PKCE), secretStore (Keychain), youtubeApi, uploader (queue, resume),
+                       readiness (one answer for the button and the uploader), packageFiles (calls ave package)
   server/storage/      disk usage per project, clear/archive actions, free-space checks
 ```

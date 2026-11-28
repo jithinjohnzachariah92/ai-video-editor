@@ -84,6 +84,20 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
   ~30 s reels and 45-60 s stories on different parts of the route, and each proposal has a button to ask
   the agent to make it. Shorts are their own vertical projects, linked to the long video.
 - Renders refuse to start when the disk can't hold them.
+- **YouTube (uploads are always private):** every video you approved has a **Publish to YouTube** button on
+  the projects page (it shows *Uploading 40%*, *Upload stopped* or *On YouTube* as things move). It opens
+  that video's YouTube page: the approved render, a preview of how it shows on YouTube, and the package
+  (title, description, tags, category, languages, made-for-kids and altered-content answers, thumbnail
+  options). **Ask the agent to prepare it** writes the package following
+  `docs/agent/packaging_for_youtube.md` and your playbook; edit anything, pick a thumbnail, **Approve
+  package**, then **Upload to YouTube (private)**. Uploads continue after a dropped connection, sleep or a
+  restart. Make a video public, or schedule it, in YouTube Studio. Upload a long video before its shorts so
+  their descriptions can link to it.
+- **YouTube account page** (one-time setup): in Google Cloud, create a project, enable *YouTube Data API v3*,
+  set up the OAuth consent screen (add yourself as a test user; publishing the app avoids sign-ins that
+  expire after 7 days), and create an OAuth client of type **Desktop app**. Paste its JSON on the YouTube
+  account page and click **Connect**. Phone-verify the channel (youtube.com/verify) so custom thumbnails
+  are allowed. The client and the sign-in token are kept in the macOS Keychain, never in a file.
 - **Live activity and recovery:** the chat always shows what the agent is doing (with a timer) and the
   render's stage, shots and time left. Full renders run detached, so they keep going if the agent, the
   studio or your Mac's sleep interrupts things; a render cut off by a logout or restart resumes by itself

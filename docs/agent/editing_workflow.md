@@ -11,6 +11,8 @@
 6. **Deliver** - file path, length, size, loudness, plus suggested title, description, chapters, tags and a thumbnail frame.
    Then ask the user to watch it and, if they're happy, click **Approve for YouTube** in the studio. Only the
    user approves: never say a video is approved or ready to publish unless the studio shows it approved.
+7. **Package** - once approved: thumbnails and the YouTube package (`packaging_for_youtube.md`). The studio
+   uploads it, as private, after the user approves the package.
 
 ## Status updates
 

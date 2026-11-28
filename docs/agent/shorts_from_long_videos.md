@@ -27,5 +27,4 @@ but the detail is that of the strip. Footage shot vertically gives true-4K short
 ## Not route videos
 `propose-shorts` needs a route (`legs`). For other long videos, propose shorts yourself from the
 storyboard's chapters and the scan (strong moments, a complete mini-story each), then create each with
-`bin/ave new <long>__<slug> --format vertical` and build it (ask the user before linking it: only
-`ave make-short` writes the link today).
+`bin/ave new <long>__<slug> --format vertical`, build it, and link it: `bin/ave link <short> <long>`.

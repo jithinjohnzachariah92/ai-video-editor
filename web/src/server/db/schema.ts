@@ -71,6 +71,30 @@ export const runNotices = sqliteTable("run_notices", {
   createdAt: createdAt(),
 });
 
+/**
+ * One upload of a final render to YouTube (always private). The resumable session URI and the bytes
+ * sent are kept, so an upload cut off by sleep, a restart or a dropped connection continues where it
+ * stopped (a session lasts about a week). A render is never uploaded twice: one "done" row per run.
+ */
+export const uploads = sqliteTable("uploads", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  runId: text("run_id").notNull(),
+  status: text("status", { enum: ["uploading", "done", "failed", "cancelled"] }).notNull().default("uploading"),
+  filePath: text("file_path").notNull(),
+  totalBytes: integer("total_bytes").notNull(),
+  bytesSent: integer("bytes_sent").notNull().default(0),
+  sessionUri: text("session_uri"),
+  metadata: text("metadata", { mode: "json" }).notNull(),
+  thumbnailPath: text("thumbnail_path"),
+  thumbnailStatus: text("thumbnail_status", { enum: ["pending", "set", "failed", "none"] }).notNull().default("pending"),
+  thumbnailError: text("thumbnail_error"),
+  youtubeId: text("youtube_id"),
+  error: text("error"),
+  startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
+  finishedAt: text("finished_at"),
+}, (t) => [index("uploads_project_run").on(t.projectId, t.runId)]);
+
 export const videos = sqliteTable("videos", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
