@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 
 import { ProjectConsole } from "@/components/ProjectConsole";
 import { ProjectStream } from "@/components/ProjectStream";
+import { VideoHeader } from "@/components/VideoHeader";
+import { projectThumbnail } from "@/server/workspace/contentRows";
 import { YouTubeCard } from "@/components/YouTubeCard";
 import { hasYouTubePage, STAGE_LABELS } from "@/lib/projectStage";
 import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
@@ -55,20 +57,15 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
   const stage = stageOf(project, approvedRunId(db, name), uploadedRun);
   const projectPath = `/projects/${encodeURIComponent(name)}`;
 
-  const crumbs = (
-    <div className="crumbs">
-      <Link href="/">Projects</Link> /{" "}
-      {project.parent && <><Link href={`/projects/${encodeURIComponent(project.parent)}`}>{project.parent}</Link> / </>}
-      <Link href={projectPath}>{project.title}</Link> / <strong>YouTube</strong>
-      {project.kind === "short" && <span className="badge short">short</span>}
-      <span className={`badge stage-${stage.stage}`}>{STAGE_LABELS[stage.stage]}</span>
-    </div>
+  const header = (
+    <VideoHeader project={name} title={project.title} parent={project.parent} kind={project.kind} stage={stage.stage}
+      thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="youtube" />
   );
 
   if (!hasYouTubePage(stage.stage) || !project.lastRender) {
     return (
       <div className="project">
-        {crumbs}
+        {header}
         <div className="card narrow">
           <h2>Not approved for YouTube yet</h2>
           <p className="muted">
@@ -97,7 +94,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
 
   return (
     <div className="project">
-      {crumbs}
+      {header}
       {!readiness.connected && (
         <div className="banner warn-banner">
           YouTube isn&apos;t connected. <Link href={YOUTUBE_ACCOUNT_PATH}>Connect your channel</Link> to upload; you can prepare and approve the package meanwhile.

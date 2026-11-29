@@ -17,7 +17,7 @@ const PlaybookPage = () => {
   const missing = files.every((f) => f.text === null);
   return (
     <div className="playbook">
-      <div className="crumbs"><strong>Playbook</strong> <span className="muted">· how you like your videos made</span></div>
+      <h1 className="page-title">Playbook <span className="page-subtitle">how you like your videos made</span></h1>
       <p className="muted small">
         The agent follows these rules on every task (your request for a video always wins). It proposes changes when
         you correct it the same way twice or say “always” / “never”, and only edits after you agree. You can also edit

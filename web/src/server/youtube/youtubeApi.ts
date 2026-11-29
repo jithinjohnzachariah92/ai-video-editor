@@ -66,12 +66,22 @@ const guarded = async (call: () => Promise<Response>): Promise<Response> => {
   }
 };
 
-export const myChannel = async (token: string, fetchFn: FetchFn, ep: Endpoints = GOOGLE): Promise<{ id: string; title: string } | null> => {
+export interface Channel {
+  id: string;
+  title: string;
+  /** The channel's avatar (YouTube's image URL), if it has one. */
+  thumbnail: string | null;
+}
+
+export const myChannel = async (token: string, fetchFn: FetchFn, ep: Endpoints = GOOGLE): Promise<Channel | null> => {
   const response = await guarded(() => fetchFn(`${ep.api}/channels?part=snippet&mine=true`, { headers: { Authorization: `Bearer ${token}` } }));
   if (!response.ok) throw await toError(response);
-  const data = (await response.json()) as { items?: { id: string; snippet?: { title?: string } }[] };
+  const data = (await response.json()) as {
+    items?: { id: string; snippet?: { title?: string; thumbnails?: Record<string, { url?: string }> } }[];
+  };
   const item = data.items?.[0];
-  return item ? { id: item.id, title: item.snippet?.title ?? item.id } : null;
+  const thumbs = item?.snippet?.thumbnails ?? {};
+  return item ? { id: item.id, title: item.snippet?.title ?? item.id, thumbnail: thumbs.default?.url ?? thumbs.medium?.url ?? null } : null;
 };
 
 /** Start a resumable upload with the video's metadata; returns the session URI. */

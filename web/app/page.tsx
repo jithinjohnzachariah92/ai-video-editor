@@ -1,22 +1,29 @@
 import Link from "next/link";
 
+import { EditIcon, ExternalIcon, MoreIcon, PublishIcon } from "@/components/icons";
 import { NewProjectForm } from "@/components/NewProjectForm";
 import { StorageActions } from "@/components/StorageActions";
 import { YouTubeCta } from "@/components/YouTubeCta";
-import { STAGE_LABELS, type Stage } from "@/lib/projectStage";
+import {
+  CONTENT_TABS, contentTab, FILTER_LABELS, matchesFilter, matchesSearch, parseFilter, parseTab, STAGE_FILTERS, TAB_LABELS,
+  type ContentTab, type StageFilter,
+} from "@/lib/contentTabs";
+import { hasYouTubePage, STAGE_LABELS, youTubePagePath, type Stage } from "@/lib/projectStage";
+import { studioUrl } from "@/lib/uploadView";
 import { scopePath } from "@/server/agent/conversations";
 import { getDb } from "@/server/db/client";
+import { contentRows, type ContentRow } from "@/server/workspace/contentRows";
 import { paths } from "@/server/workspace/paths";
-import { stageProjects, type StagedProject } from "@/server/workspace/projectStages";
-import { folderSize, formatBytes, freeDiskBytes, groupFamilies, listProjects, type ProjectOverview } from "@/server/workspace/projects";
+import { stageProjects } from "@/server/workspace/projectStages";
+import { folderSize, formatBytes, freeDiskBytes, listProjects } from "@/server/workspace/projects";
 
 // Reads the media workspace on every request: never prerender at build time.
 export const dynamic = "force-dynamic";
 
-const formatDuration = (seconds: number | null | undefined) =>
-  seconds == null ? "–" : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+const duration = (seconds: number | null | undefined) =>
+  seconds == null ? null : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
-const when = (iso: string | undefined) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "–");
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const NOTE_TEXT = {
   edited_since_render: "storyboard edited since this render",
@@ -24,159 +31,155 @@ const NOTE_TEXT = {
   not_4k: "not 4K",
 } as const;
 
-const RunBadge = ({ project }: { project: ProjectOverview }) => {
-  const run = project.lastRun;
-  if (!run) return <span className="muted small">–</span>;
-  if (run.status === "running") {
-    const progress = run.shotsTotal ? ` ${run.shotsDone}/${run.shotsTotal}` : "";
-    return <span className="badge running">{run.purpose === "test" ? "test " : ""}rendering{progress}</span>;
-  }
-  if (run.status === "failed") return <span className="badge failed" title={run.error ?? ""}>failed</span>;
-  if (run.status === "interrupted") return <span className="badge failed" title={run.error ?? ""}>interrupted</span>;
-  return <span className="muted small">{run.purpose === "test" ? "test " : ""}{run.status === "stopped" ? "stopped" : "ok"}</span>;
+/** Newest work first within a tab: what's waiting on the creator, then by date. */
+const STAGE_ORDER: Stage[] = ["rendering", "rendered", "ready", "legacy", "draft", "uploaded", "test"];
+
+const Thumb = ({ row }: { row: ContentRow }) => {
+  const p = row.project;
+  const length = duration(p.lastRender?.durationSeconds);
+  return (
+    <Link href={`/projects/${encodeURIComponent(p.name)}`} className={`thumb-cell ${p.format === "vertical" ? "thumb-vertical" : ""}`}>
+      {row.thumbnail ? <img src={row.thumbnail} alt="" loading="lazy" /> : <span className="thumb-empty">{p.lastRun?.status === "running" ? "rendering…" : "no render yet"}</span>}
+      {length && <span className="thumb-length">{length}</span>}
+    </Link>
+  );
 };
 
-const StageBadge = ({ stage }: { stage: Stage }) => <span className={`badge stage-${stage}`}>{STAGE_LABELS[stage]}</span>;
-
-/** The way to this project's YouTube page; only approved or uploaded videos have one. */
-const YouTubeCell = ({ item }: { item: StagedProject }) =>
-  <YouTubeCta project={item.project.name} stage={item.stage.stage} upload={item.upload} />;
-
-/** A chat of this project waits for the creator's answer: link straight to it. */
-const WaitingBadge = ({ item }: { item: StagedProject }) => item.waiting.length === 0 ? null : (
-  <div>
-    {item.waiting.map((scope) => (
-      <Link key={scope} className="badge warn-badge" href={scopePath({ owner: item.project.name, scope })}>
-        {scope === "youtube" ? "YouTube chat" : "chat"} needs your answer
-      </Link>
-    ))}
-  </div>
-);
-
-const Row = ({ item, depth, parentInSection, youtube }: { item: StagedProject; depth: 0 | 1; parentInSection: boolean; youtube: boolean }) => {
-  const { project: p, stage } = item;
+const RowActions = ({ row }: { row: ContentRow }) => {
+  const p = row.project;
   return (
-    <tr className={depth ? "child" : ""}>
-      <td>
-        {depth === 1 && <span className="tree" aria-hidden>└</span>}
-        {p.kind === "short" && <span className="badge short">short</span>}
-        <Link href={`/projects/${encodeURIComponent(p.name)}`}><strong>{p.title}</strong></Link>
-        {p.title !== p.name && <div className="muted small">{p.name}</div>}
-        {p.parent && !parentInSection && <div className="muted small">from {p.parent}</div>}
+    <div className="row-actions">
+      <Link href={`/projects/${encodeURIComponent(p.name)}`} className="icon-btn" title="Edit: the project chat"><EditIcon /></Link>
+      {hasYouTubePage(row.stage.stage) && (
+        <Link href={youTubePagePath(p.name)} className="icon-btn" title="YouTube: package and upload"><PublishIcon /></Link>
+      )}
+      {row.youtubeId && (
+        <a href={studioUrl(row.youtubeId)} target="_blank" rel="noreferrer" className="icon-btn" title="Open in YouTube Studio"><ExternalIcon /></a>
+      )}
+      <details className="more">
+        <summary className="icon-btn" title="Working files"><MoreIcon /></summary>
+        <div className="menu">
+          <div className="muted small">Working files: {formatBytes(p.workingBytes)}</div>
+          <StorageActions project={p.name} workingBytes={p.workingBytes} archived={row.archived} />
+        </div>
+      </details>
+    </div>
+  );
+};
+
+const Row = ({ row, tab }: { row: ContentRow; tab: ContentTab }) => {
+  const p = row.project;
+  const subtitle = row.description
+    ?? (p.kind === "short" && p.parent ? `Short from ${p.parent}` : p.title !== p.name ? p.name : null);
+  return (
+    <tr>
+      <td className="video-cell">
+        <Thumb row={row} />
+        <div className="video-text">
+          <Link href={`/projects/${encodeURIComponent(p.name)}`} className="video-title">{p.title}</Link>
+          {subtitle && <div className="video-subtitle">{subtitle}</div>}
+          {tab === "videos" && row.shorts > 0 && (
+            <Link href={`/?tab=shorts&q=${encodeURIComponent(p.name)}`} className="muted small">{row.shorts} short{row.shorts > 1 ? "s" : ""}</Link>
+          )}
+          <RowActions row={row} />
+        </div>
       </td>
       <td>
-        <StageBadge stage={stage.stage} />
-        <WaitingBadge item={item} />
-        {stage.notes.map((n) => <div key={n} className="muted small">{NOTE_TEXT[n]}</div>)}
+        <span className={`badge stage-${row.stage.stage}`}>{STAGE_LABELS[row.stage.stage]}</span>
+        {row.waiting.map((scope) => (
+          <Link key={scope} className="badge warn-badge" href={scopePath({ owner: p.name, scope })}>
+            {scope === "youtube" ? "YouTube chat" : "chat"} needs your answer
+          </Link>
+        ))}
+        {row.stage.notes.map((n) => <div key={n} className="muted small">{NOTE_TEXT[n]}</div>)}
       </td>
-      <td>{p.format ?? "–"}</td>
-      <td>{formatDuration(p.lastRender?.durationSeconds)}</td>
-      <td>{p.lastRender ? `${when(p.lastRender.renderedAt)} · ${p.lastRender.resolution ?? ""}` : "–"}</td>
-      <td><RunBadge project={p} /></td>
-      {youtube && <td><YouTubeCell item={item} /></td>}
-      <td className="num">{formatBytes(p.workingBytes)}</td>
-      <td><StorageActions project={p.name} workingBytes={p.workingBytes} archived={item.archived} /></td>
+      <td><YouTubeCta project={p.name} stage={row.stage.stage} upload={row.upload} />{!hasYouTubePage(row.stage.stage) && <span className="muted">–</span>}</td>
+      <td>{row.date ? <><div>{day(row.date.iso)}</div><div className="muted small">{row.date.label}</div></> : <span className="muted">–</span>}</td>
+      <td className="num">{duration(p.lastRender?.durationSeconds) ?? <span className="muted">–</span>}</td>
     </tr>
   );
 };
 
-const STAGE_ORDER: Stage[] = ["rendering", "rendered", "legacy", "draft", "ready", "uploaded", "test"];
-
-const Section = ({ title, hint, items, empty, youtube = false }: {
-  title: string; hint: string; items: StagedProject[]; empty?: string;
-  /** Show the YouTube column (sections of approved or uploaded videos). */
-  youtube?: boolean;
-}) => {
-  const byName = new Map(items.map((i) => [i.project.name, i]));
-  const sorted = [...items].sort((a, b) => STAGE_ORDER.indexOf(a.stage.stage) - STAGE_ORDER.indexOf(b.stage.stage));
-  const rows = groupFamilies(sorted.map((i) => i.project)).map(({ project, depth }) => ({ item: byName.get(project.name)!, depth }));
-  return (
-    <section className="stage-section">
-      <h2>{title} <span className="muted small">{items.length}</span></h2>
-      <p className="muted small">{hint}</p>
-      {items.length === 0 ? <p className="empty small">{empty}</p> : (
-        <table className="projects">
-          <thead>
-            <tr><th>Project</th><th>Stage</th><th>Format</th><th>Length</th><th>Final render</th><th>Last run</th>{youtube && <th>YouTube</th>}<th className="num">Working files</th><th /></tr>
-          </thead>
-          <tbody>
-            {rows.map(({ item, depth }) => (
-              <Row key={item.project.name} item={item} depth={depth} parentInSection={Boolean(item.project.parent && byName.has(item.project.parent))} youtube={youtube} />
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
-  );
+const href = (tab: ContentTab, filter: StageFilter, q: string) => {
+  const params = new URLSearchParams();
+  if (tab !== "videos") params.set("tab", tab);
+  if (filter !== "all") params.set("stage", filter);
+  if (q) params.set("q", q);
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
 };
 
-const HomePage = async () => {
+const EMPTY: Record<ContentTab, string> = {
+  videos: "No videos yet. Get ideas from your footage, or Create a project.",
+  shorts: "No shorts yet. On a long route video, ask its chat to propose shorts.",
+  tests: "No test projects. Previews of a real video live inside that project (test renders).",
+  archived: "Nothing archived.",
+};
+
+const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) => {
+  const query = await searchParams;
+  const q = (query.q ?? "").trim();
+  const filter = parseFilter(query.stage);
   const [projects, sharedBytes, freeBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking), freeDiskBytes()]);
-  let staged: StagedProject[] = [];
+  let rows: ContentRow[] = [];
   let dbError: string | null = null;
   try {
-    staged = stageProjects(projects, getDb());
+    const db = getDb();
+    rows = contentRows(stageProjects(projects, db), db);
   } catch (error) {
     dbError = (error as Error).message;
   }
+
+  const found = rows.filter((r) => matchesSearch(q, [r.project.title, r.project.name, r.description, r.project.parent]));
+  const inTab = (tab: ContentTab) => found.filter((r) => contentTab({ kind: r.project.kind, stage: r.stage.stage, archived: r.archived }) === tab);
+  // a search lands on the first tab with results, unless a tab was chosen
+  const tab = query.tab ? parseTab(query.tab) : q ? CONTENT_TABS.find((t) => inTab(t).length > 0) ?? "videos" : "videos";
+  const shown = inTab(tab)
+    .filter((r) => matchesFilter(r.stage.stage, filter))
+    .sort((a, b) => STAGE_ORDER.indexOf(a.stage.stage) - STAGE_ORDER.indexOf(b.stage.stage)
+      || (b.date?.iso ?? "").localeCompare(a.date?.iso ?? ""));
   const workingTotal = projects.reduce((sum, p) => sum + p.workingBytes, 0) + sharedBytes;
-  const active = staged.filter((s) => !s.archived);
-  const ready = active.filter((s) => s.stage.stage === "ready");
-  const inProgress = active.filter((s) => !["ready", "uploaded", "test"].includes(s.stage.stage));
-  const onYouTube = active.filter((s) => s.stage.stage === "uploaded");
-  const tests = active.filter((s) => s.stage.stage === "test");
-  const archived = staged.filter((s) => s.archived);
 
   return (
     <>
-      <section className="summary">
-        <div>
-          <h1>Projects</h1>
-          <div className="actions-row">
-            <Link href="/ideas" className="btn primary">Get video ideas from my footage</Link>
-            <details className="new-project-panel">
-              <summary className="btn">New project</summary>
-              <NewProjectForm />
-            </details>
-          </div>
-        </div>
-        <dl className="stats">
-          <div><dt>Ready</dt><dd>{ready.length}</dd></div>
-          <div><dt>On YouTube</dt><dd>{onYouTube.length}</dd></div>
-          <div><dt>In progress</dt><dd>{inProgress.length}</dd></div>
-          <div><dt>Working files</dt><dd>{formatBytes(workingTotal)}</dd></div>
-          <div><dt>Free disk</dt><dd>{freeBytes === null ? "–" : formatBytes(freeBytes)}</dd></div>
-        </dl>
-      </section>
+      <h1 className="page-title">Content</h1>
+      {query.new === "1" && (
+        <section className="card new-project-card">
+          <h2>Create a project</h2>
+          <NewProjectForm />
+        </section>
+      )}
       {dbError && <div className="banner error-banner">Database: {dbError}</div>}
 
-      <Section title="Ready to publish" items={ready} youtube
-        hint="Final 4K renders you approved for YouTube. Publish to YouTube opens each video's YouTube page: package, thumbnail and private upload."
-        empty="Nothing approved yet. Open a rendered video and click Approve for YouTube." />
-      {onYouTube.length > 0 && (
-        <Section title="On YouTube" items={onYouTube} youtube
-          hint="Uploaded as private. Make them public (or schedule them) in YouTube Studio when you're ready." />
-      )}
-      <Section title="In progress" items={inProgress}
-        hint="Drafts, renders running, and final renders waiting for your approval."
-        empty="No videos in progress. Get ideas from your footage or start a new project." />
+      <nav className="tabs">
+        {CONTENT_TABS.map((t) => (
+          <Link key={t} href={href(t, filter, q)} className={`tab ${t === tab ? "tab-active" : ""}`}>
+            {TAB_LABELS[t]} <span className="tab-count">{inTab(t).length}</span>
+          </Link>
+        ))}
+      </nav>
+      <div className="filters">
+        {STAGE_FILTERS.map((f) => (
+          <Link key={f} href={href(tab, f, q)} className={`chip ${f === filter ? "chip-active" : ""}`}>{FILTER_LABELS[f]}</Link>
+        ))}
+        {q && <Link href={href(tab, filter, "")} className="chip chip-active">“{q}” ×</Link>}
+      </div>
 
-      <details className="stage-section folded">
-        <summary><h2>Tests &amp; scratch <span className="muted small">{tests.length}</span></h2></summary>
-        <Section title="" items={tests} hint="Projects marked as tests. Previews of a real video live inside that project (test renders)." empty="No test projects." />
-      </details>
-      {archived.length > 0 && (
-        <details className="stage-section folded">
-          <summary><h2>Archived <span className="muted small">{archived.length}</span></h2></summary>
-          <Section title="" items={archived} hint="Working files cleared; storyboard and exports kept." />
-        </details>
+      {shown.length === 0 ? <p className="empty">{q || filter !== "all" ? "Nothing matches." : EMPTY[tab]}</p> : (
+        <table className="content-table">
+          <thead>
+            <tr><th>Video</th><th>Stage</th><th>YouTube</th><th>Date</th><th className="num">Length</th></tr>
+          </thead>
+          <tbody>{shown.map((row) => <Row key={row.project.name} row={row} tab={tab} />)}</tbody>
+        </table>
       )}
 
       <p className="muted small footer-note">
-        Media workspace: <code>{paths().home}</code> · shared caches (scans, transcripts, map data): {formatBytes(sharedBytes)}
+        Working files {formatBytes(workingTotal)} · free disk {freeBytes === null ? "–" : formatBytes(freeBytes)} · media workspace{" "}
+        <code>{paths().home}</code> · shared caches {formatBytes(sharedBytes)}
       </p>
     </>
   );
 };
 
-export default HomePage;
+export default ContentPage;

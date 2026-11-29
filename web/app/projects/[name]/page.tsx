@@ -6,10 +6,13 @@ import { notFound } from "next/navigation";
 import { AskAgentButton } from "@/components/AskAgentButton";
 import { ProjectConsole } from "@/components/ProjectConsole";
 import { ProjectStream } from "@/components/ProjectStream";
+import { VideoHeader } from "@/components/VideoHeader";
+import { projectThumbnail } from "@/server/workspace/contentRows";
+import { readPackage } from "@/server/youtube/packageFiles";
 import { editConversation } from "@/server/agent/conversations";
 import { ApprovalControl, PurposeControl } from "@/components/ProjectControls";
 import { doneUploadFor } from "@/server/youtube/uploadStore";
-import { hasYouTubePage, STAGE_LABELS, youTubePagePath } from "@/lib/projectStage";
+import { hasYouTubePage, youTubePagePath } from "@/lib/projectStage";
 import { getDb } from "@/server/db/client";
 import { approvedRunId } from "@/server/publishing/publishApproval";
 import { stageOf } from "@/server/workspace/projectStages";
@@ -120,14 +123,10 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
 
   return (
     <div className="project">
-      <div className="crumbs">
-        <Link href="/">Projects</Link> /{" "}
-        {project.parent && <><Link href={`/projects/${encodeURIComponent(project.parent)}`}>{project.parent}</Link> / </>}
-        <strong>{project.title}</strong>
-        {project.kind === "short" && <span className="badge short">short</span>}
-        <span className={`badge stage-${stage.stage}`}>{STAGE_LABELS[stage.stage]}</span>
+      <VideoHeader project={name} title={project.title} parent={project.parent} kind={project.kind} stage={stage.stage}
+        thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="editor">
         <PurposeControl project={name} purpose={project.purpose} />
-      </div>
+      </VideoHeader>
       <ProjectStream project={name}>
       <div className="project-grid">
         <ProjectConsole initialEvents={readConversation(editConversation(name))} initialBusy={agentRunner().isBusy(editConversation(name))} />

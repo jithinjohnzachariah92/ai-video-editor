@@ -32,7 +32,7 @@ const IdeasPage = async () => {
 
   return (
     <div className="project">
-      <div className="crumbs"><strong>Ideas</strong> <span className="muted">· what could your footage become?</span></div>
+      <h1 className="page-title">Ideas <span className="page-subtitle">what could your footage become?</span></h1>
       <ProjectStream project={IDEAS_SPACE}>
       <div className="project-grid">
         <ProjectConsole initialEvents={readConversation(editConversation(IDEAS_SPACE))} initialBusy={agentRunner().isBusy(editConversation(IDEAS_SPACE))}

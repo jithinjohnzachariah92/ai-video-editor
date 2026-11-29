@@ -6,7 +6,7 @@ import { useState, type ChangeEvent } from "react";
 interface Status {
   clientConfigured: boolean;
   connected: boolean;
-  channel: { id: string; title: string } | null;
+  channel: { id: string; title: string; thumbnail: string | null } | null;
   uploadsToday: number;
   uploadLimit: number;
   error: string | null;

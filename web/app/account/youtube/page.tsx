@@ -14,7 +14,7 @@ const UploadsPage = async ({ searchParams }: { searchParams: Promise<{ connected
   const uploads = recentUploads(getDb());
   return (
     <div className="youtube">
-      <div className="crumbs"><strong>YouTube account</strong> <span className="muted">· connection and uploads</span></div>
+      <h1 className="page-title">YouTube account <span className="page-subtitle">connection and uploads</span></h1>
       {query.connected && <div className="banner ok-banner">YouTube connected.</div>}
       {query.error && <div className="banner error-banner">{query.error}</div>}
       <section className="card"><h2>Connection</h2><YouTubeConnection status={status} /></section>
@@ -22,7 +22,7 @@ const UploadsPage = async ({ searchParams }: { searchParams: Promise<{ connected
         <h2>Uploads</h2>
         <p className="muted small">Every upload is private. Make a video public, or schedule it, in YouTube Studio.</p>
         {uploads.length === 0 ? <p className="muted">Nothing uploaded yet. Approve a render and its package on the project page, then upload.</p> : (
-          <table className="projects">
+          <table className="content-table">
             <thead><tr><th>Project</th><th>Status</th><th>Title</th><th>YouTube</th></tr></thead>
             <tbody>
               {uploads.map((u) => (

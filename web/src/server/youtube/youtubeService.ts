@@ -10,14 +10,17 @@ import { getDb } from "@/server/db/client";
 import { accessToken, isConnected, loadClient } from "@/server/youtube/googleAuth";
 import { createUploader, type Uploader } from "@/server/youtube/uploader";
 import { projectNameOf, uploadsSince } from "@/server/youtube/uploadStore";
-import { myChannel } from "@/server/youtube/youtubeApi";
+import { myChannel, type Channel } from "@/server/youtube/youtubeApi";
 
 export const DAILY_UPLOAD_LIMIT = 100;
 const CHANNEL_TTL_MS = 10 * 60 * 1000;
+/** A failed lookup (offline, signed out) is tried again after this, not on every page view. */
+const CHANNEL_RETRY_MS = 60 * 1000;
 
 const store = globalThis as typeof globalThis & {
   __studioUploader?: Uploader;
-  __studioChannel?: { at: number; value: { id: string; title: string } | null };
+  /** The channel (or why it couldn't be read), cached either way so pages don't ask Google on every view. */
+  __studioChannel?: { at: number; value: Channel | null; error: string | null };
 };
 
 export const uploader = (): Uploader =>
@@ -47,7 +50,7 @@ export const pacificDayStart = (now = new Date()): string => {
 export interface ConnectionStatus {
   clientConfigured: boolean;
   connected: boolean;
-  channel: { id: string; title: string } | null;
+  channel: Channel | null;
   uploadsToday: number;
   uploadLimit: number;
   error: string | null;
@@ -55,18 +58,19 @@ export interface ConnectionStatus {
 
 export const connectionStatus = async (fresh = false): Promise<ConnectionStatus> => {
   const [client, connected] = await Promise.all([loadClient().catch(() => null), isConnected().catch(() => false)]);
-  let channel = null;
+  let channel: Channel | null = null;
   let error: string | null = null;
   if (connected) {
     const cached = store.__studioChannel;
-    if (!fresh && cached && Date.now() - cached.at < CHANNEL_TTL_MS) channel = cached.value;
-    else {
+    if (!fresh && cached && Date.now() - cached.at < (cached.error ? CHANNEL_RETRY_MS : CHANNEL_TTL_MS)) {
+      ({ value: channel, error } = cached);
+    } else {
       try {
         channel = await myChannel(await accessToken(), fetch);
-        store.__studioChannel = { at: Date.now(), value: channel };
       } catch (e) {
         error = (e as Error).message;
       }
+      store.__studioChannel = { at: Date.now(), value: channel, error };
     }
   }
   return {
