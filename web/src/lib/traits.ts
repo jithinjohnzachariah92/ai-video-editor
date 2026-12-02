@@ -1,0 +1,70 @@
+/**
+ * A video's choices as a few comparable traits (small, fixed buckets), so videos can be compared like
+ * with like: what the title does, how long it is, how it opens and is paced, what music it uses, and
+ * what its thumbnail shows. Three sources:
+ *   derived   from the title and length (every channel video)
+ *   edit      from the render manifest's techniques (studio-made videos)
+ *   declared  by the agent or the creator for what can't be read from files (the thumbnail, the music)
+ */
+export type Traits = Record<string, string>;
+
+/** Which traits say something about which metric (packaging decides clicks; the edit decides watching). */
+export const TRAIT_GROUPS = {
+  packaging: ["title_length", "title_number", "title_year", "title_question", "title_separator", "title_caps",
+    "thumb_subject", "thumb_text", "thumb_faces", "thumb_style"],
+  edit: ["length", "hook_text", "pace", "music", "music_source", "captions", "transition", "maps"],
+} as const;
+
+/** The values a declared trait may take (the agent's tools validate against these). */
+export const DECLARED_TRAITS: Record<string, readonly string[]> = {
+  thumb_subject: ["people", "landmark", "lights", "food", "scene", "text only"],
+  thumb_text: ["none", "1-2 words", "3-4 words", "5+ words"],
+  thumb_faces: ["yes", "no"],
+  thumb_style: ["clean frame", "bold text", "collage", "graphic"],
+  music_source: ["original audio", "studio-composed", "licensed library", "trending sound (app)"],
+};
+
+export const validDeclared = (traits: Traits): string[] =>
+  Object.entries(traits).flatMap(([k, v]) =>
+    !DECLARED_TRAITS[k] ? [`${k} isn't a trait (use ${Object.keys(DECLARED_TRAITS).join(", ")})`]
+      : DECLARED_TRAITS[k].includes(v) ? [] : [`${k} must be one of: ${DECLARED_TRAITS[k].join(", ")}`]);
+
+const yesNo = (b: boolean) => (b ? "yes" : "no");
+
+export const titleTraits = (title: string): Traits => {
+  const letters = title.replace(/[^A-Za-z]/g, "");
+  const capsWords = title.split(/\s+/).filter((w) => w.length > 2 && /^[A-Z0-9!?']+$/.test(w) && /[A-Z]/.test(w)).length;
+  return {
+    title_length: title.length < 40 ? "under 40 chars" : title.length <= 60 ? "40-60 chars" : "over 60 chars",
+    title_number: yesNo(/\d/.test(title.replace(/\b(19|20)\d{2}\b/g, ""))),
+    title_year: yesNo(/\b20\d{2}\b/.test(title)),
+    title_question: yesNo(title.includes("?")),
+    title_separator: yesNo(/[:|–—]| - /.test(title)),
+    title_caps: yesNo(letters.length > 0 && capsWords >= 1),
+  };
+};
+
+export const lengthTrait = (seconds: number | null, short: boolean): string | null => {
+  if (seconds === null) return null;
+  if (short) return seconds < 20 ? "under 20 s" : seconds <= 40 ? "20-40 s" : seconds <= 60 ? "40-60 s" : "over 60 s";
+  return seconds < 300 ? "under 5 min" : seconds <= 600 ? "5-10 min" : seconds <= 1200 ? "10-20 min" : "over 20 min";
+};
+
+/** Traits from a render manifest's `techniques` (ave/render: hook text, shot pace, music, captions...). */
+export const editTraits = (t: Record<string, unknown> | null | undefined): Traits => {
+  if (!t) return {};
+  const out: Traits = {};
+  if (typeof t.hook_text_in_first_1_5s === "boolean") out.hook_text = yesNo(t.hook_text_in_first_1_5s);
+  if (typeof t.avg_shot_s === "number") out.pace = t.avg_shot_s < 3 ? "fast (under 3 s a shot)" : t.avg_shot_s <= 6 ? "steady (3-6 s)" : "slow (over 6 s)";
+  if (typeof t.music === "boolean") out.music = yesNo(t.music);
+  if (typeof t.captions === "string") out.captions = t.captions;
+  if (typeof t.transition === "string") out.transition = t.transition;
+  if (typeof t.map_shots === "number") out.maps = yesNo(t.map_shots > 0);
+  return out;
+};
+
+export const videoTraits = (v: { title: string; durationSeconds: number | null; short: boolean },
+  techniques?: Record<string, unknown> | null, declared: Traits = {}): Traits => {
+  const length = lengthTrait(v.durationSeconds, v.short);
+  return { ...titleTraits(v.title), ...(length ? { length } : {}), ...editTraits(techniques), ...declared };
+};

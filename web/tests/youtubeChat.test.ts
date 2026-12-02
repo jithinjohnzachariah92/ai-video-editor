@@ -13,7 +13,8 @@ import { conversation, conversationKey, editConversation, scopePath } from "@/se
 import { audienceCount, listenerCount, subscribe } from "@/server/agent/eventBus";
 import { latestSessionId } from "@/server/agent/sessionStore";
 import { latestTurn } from "@/server/agent/turnStore";
-import { YOUTUBE_TOOLS, youtubeToolHandlers } from "@/server/agent/youtubeTools";
+import { studioToolIds } from "@/server/agent/studioTools";
+import { youtubeToolHandlers } from "@/server/agent/youtubeTools";
 import { openDatabase } from "@/server/db/client";
 import { nextCheckMs, processingFrom } from "@/server/youtube/processing";
 import { createUploader } from "@/server/youtube/uploader";
@@ -46,14 +47,20 @@ describe("conversations", () => {
 describe("the YouTube chat's limits", () => {
   it("has only its studio tools pre-approved and can't edit files or render", () => {
     const yt = scopeProfile(conversation("vlog", "youtube"));
-    expect(yt.allowedTools).toEqual(YOUTUBE_TOOLS);
+    expect(yt.allowedTools).toEqual(studioToolIds(conversation("vlog", "youtube")));
+    expect(yt.allowedTools).toEqual(expect.arrayContaining(["mcp__studio__save_package", "mcp__studio__channel_insights"]));
+    expect(yt.allowedTools.some((t) => t.startsWith("Bash"))).toBe(false);
     expect(yt.disallowedTools).toEqual(expect.arrayContaining(["Write", "Edit", "Bash(bin/ave render *)"]));
     expect(Object.keys(yt.mcpServers ?? {})).toEqual(["studio"]);
     expect(yt.context).toContain("YouTube chat");
+    expect(yt.context).toContain("channel_insights");
     const edit = scopeProfile(editConversation("vlog"));
-    expect(edit.allowedTools).toEqual(["Bash(bin/ave *)", "Bash(./bin/ave *)"]);
-    expect(edit.mcpServers).toBeUndefined();
+    expect(edit.allowedTools).toEqual(expect.arrayContaining(["Bash(bin/ave *)", "Bash(./bin/ave *)", "mcp__studio__video_report"]));
+    expect(edit.allowedTools).not.toContain("mcp__studio__save_package"); // packaging stays in the YouTube chat
     expect(edit.context).toContain("has its own chat on the video's YouTube page");
+    const ideas = studioToolIds(editConversation("_ideas"));
+    expect(ideas).toContain("mcp__studio__niche_research");
+    expect(ideas).not.toContain("mcp__studio__declare_traits");
   });
 });
 
@@ -73,7 +80,7 @@ describe("two chats per project", () => {
     const gate = new Promise<void>((r) => { release = r; });
     const queryFn: QueryFn = ({ options }) => (async function* () {
       calls.push(options);
-      const youtube = Boolean(options.mcpServers);
+      const youtube = Boolean(options.disallowedTools?.includes("Write")); // only the YouTube chat is denied edits
       yield init(youtube ? "yt-session" : "edit-session");
       if (!youtube) await gate; // the project chat is still working...
       yield result;
@@ -94,7 +101,7 @@ describe("two chats per project", () => {
     expect(latestTurn(db, edit)?.prompt).toBe("render it");
     expect(readConversation(yt).find((e) => e.kind === "user")).toMatchObject({ text: "prepare the package" });
     expect(readConversation(edit).filter((e) => e.kind === "user").map((e) => (e as { text: string }).text)).toEqual(["render it"]);
-    expect(calls.find((o) => o.mcpServers)?.disallowedTools).toContain("Write");
+    expect(calls.every((o) => Object.keys(o.mcpServers ?? {}).includes("studio"))).toBe(true);
   });
 
   it("tells every page of the project when the YouTube chat waits for an answer", async () => {
@@ -158,7 +165,8 @@ describe("the YouTube chat's tools", () => {
     calls = [];
   });
 
-  const tools = (runId: string | null = "r7") => youtubeToolHandlers("vlog", { run, currentRenderId: async () => runId });
+  const saved: Record<string, string>[] = [];
+  const tools = (runId: string | null = "r7") => youtubeToolHandlers("vlog", { run, currentRenderId: async () => runId, saveTraits: (_p, t) => { saved.push(t); } });
 
   it("saves through the toolkit for the current render, whatever the agent thinks", async () => {
     const out = await tools().save_package({ ...base, thumbnail: "thumbnails/thumb_1.jpg" });

@@ -11,6 +11,8 @@ export const fakeGoogle = () => {
     lastAuthBody: "" as string, refreshInvalid: false,
     /** Answers to videos.list (processing checks), in order; when empty the video is processed. */
     processing: [] as unknown[], processingChecks: 0,
+    /** What the consent screen grants (a sign-in from before analytics by default). */
+    grantedScope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
   };
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -23,7 +25,7 @@ export const fakeGoogle = () => {
       if (body.get("grant_type") === "refresh_token") {
         return state.refreshInvalid ? json(400, { error: "invalid_grant" }) : json(200, { access_token: "at-1" });
       }
-      return json(200, { refresh_token: "rt-1", access_token: "at-0", scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly" });
+      return json(200, { refresh_token: "rt-1", access_token: "at-0", scope: state.grantedScope });
     }
     if (url.includes("/upload/youtube/v3/videos?uploadType=resumable")) {
       if (state.quotaExceeded) return json(403, { error: { message: "quota", errors: [{ reason: "uploadLimitExceeded" }] } });

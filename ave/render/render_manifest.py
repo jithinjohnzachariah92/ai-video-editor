@@ -62,8 +62,9 @@ def chapters(job, shots, total):
 
 def write_manifest(job, shots, total, text_events, out_path, run_id, render_seconds, check_summary=None,
                    purpose="final", folder=None):
-    """purpose: "final" (a full render, kept in projects/<name>/renders/) or "test" (a preview, kept with the
-    test video in _working/<name>/tests/ so it never counts as a deliverable)."""
+    """purpose: "final" (a full render, kept in projects/<name>/renders/), "test" (a preview, kept with the
+    test video in _working/<name>/tests/ so it never counts as a deliverable) or "app" (the version without
+    music for the YouTube app, kept in _working/<name>/app/). Only "final" manifests describe the video."""
     storyboard_on_disk = json.loads(job.storyboard_path.read_text())
     manifest = {
         "name": job.name,

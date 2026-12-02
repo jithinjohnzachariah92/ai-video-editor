@@ -7,7 +7,7 @@ import { conversation, projectChannel } from "@/server/agent/conversations";
 import { publish } from "@/server/agent/eventBus";
 import { postNotice } from "@/server/agent/notices";
 import { getDb } from "@/server/db/client";
-import { accessToken, isConnected, loadClient } from "@/server/youtube/googleAuth";
+import { accessToken, analyticsAllowed, isConnected, loadClient } from "@/server/youtube/googleAuth";
 import { createUploader, type Uploader } from "@/server/youtube/uploader";
 import { projectNameOf, uploadsSince } from "@/server/youtube/uploadStore";
 import { myChannel, type Channel } from "@/server/youtube/youtubeApi";
@@ -51,6 +51,8 @@ export interface ConnectionStatus {
   clientConfigured: boolean;
   connected: boolean;
   channel: Channel | null;
+  /** The sign-in includes read-only analytics (made after the studio started asking for it). */
+  analyticsAllowed: boolean;
   uploadsToday: number;
   uploadLimit: number;
   error: string | null;
@@ -75,6 +77,7 @@ export const connectionStatus = async (fresh = false): Promise<ConnectionStatus>
   }
   return {
     clientConfigured: Boolean(client), connected, channel, error,
+    analyticsAllowed: connected && (await analyticsAllowed().catch(() => false)),
     uploadsToday: uploadsSince(getDb(), pacificDayStart()), uploadLimit: DAILY_UPLOAD_LIMIT,
   };
 };

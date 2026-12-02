@@ -5,6 +5,7 @@ import type { Scope } from "@/server/agent/conversations";
 import type { StudioDb } from "@/server/db/client";
 import { approvedRunId } from "@/server/publishing/publishApproval";
 import { projectStatuses } from "@/server/storage/projectStorage";
+import { videosOfProject } from "@/server/analytics/store";
 import { doneUploadFor, latestUpload } from "@/server/youtube/uploadStore";
 import type { ProjectOverview } from "@/server/workspace/projects";
 
@@ -18,6 +19,17 @@ export interface StagedProject {
   /** The project's chats waiting for the creator's answer. */
   waiting: Scope[];
 }
+
+/**
+ * The run that is on YouTube, if any: the current final render uploaded by the studio, or (for a short
+ * posted from the YouTube app with a trending sound) a channel video linked to the project.
+ */
+export const uploadedRunOf = (db: StudioDb, project: Pick<ProjectOverview, "name" | "lastRender">): string | null => {
+  const runId = project.lastRender?.runId;
+  if (!runId) return null;
+  if (doneUploadFor(db, project.name, runId)) return runId;
+  return videosOfProject(db, project.name).length ? runId : null;
+};
 
 export const stageOf = (project: ProjectOverview, approved: string | null, uploadedRunId: string | null = null): StageResult =>
   projectStage({
@@ -44,7 +56,7 @@ export const stageProjects = (projects: ProjectOverview[], db: StudioDb): Staged
   const statuses = projectStatuses(db);
   return projects.map((project) => {
     const approved = approvedRunId(db, project.name);
-    const uploaded = project.lastRender ? doneUploadFor(db, project.name, project.lastRender.runId)?.runId ?? null : null;
+    const uploaded = uploadedRunOf(db, project);
     return {
       project,
       stage: stageOf(project, approved, uploaded),

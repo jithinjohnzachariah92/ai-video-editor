@@ -11,7 +11,7 @@ import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 
 import type { Conversation } from "@/server/agent/conversations";
 import { playbookContext } from "@/server/agent/playbook";
-import { YOUTUBE_TOOLS, youtubeToolServer, STUDIO_SERVER } from "@/server/agent/youtubeTools";
+import { STUDIO_SERVER, studioToolIds, studioToolServer } from "@/server/agent/studioTools";
 import { mediaHome } from "@/server/workspace/paths";
 import { IDEAS_SPACE } from "@/server/workspace/projectNames";
 
@@ -36,8 +36,17 @@ const ideasContext = (): string => [
   "docs/agent/ideas_from_footage.md: look at the footage, save 3-6 grounded ideas with `bin/ave ideas`,",
   "summarise them, and wait. Don't create projects or render here; the creator starts an idea from its card.",
   `Media workspace: ${mediaHome()}`,
+  ...intelligenceContext("video ideas"),
   playbookContext(),
 ].join("\n");
+
+const intelligenceContext = (what: string): string[] => [
+  `Before proposing ${what}, read what the data says: channel_insights (the channel's own numbers), video_report`,
+  "(a video's retention drops by shot, its hook, CTR, search terms) and, for new angles, niche_research (what beats",
+  "its channel's size on YouTube now). Also follow docs/agent/youtube_principles.md (YouTube's own guidance, sourced).",
+  "Say which finding or principle each choice follows, with its confidence; an anecdotal finding is a hint to test,",
+  "not a rule, and when the data and the playbook disagree, say so and let the creator choose.",
+];
 
 const editContext = (project: string): string => [
   `You are running inside the Creator Studio web app for the project "${project}" (the project chat).`,
@@ -47,6 +56,12 @@ const editContext = (project: string): string => [
   `Render with: bin/ave render ${project}`,
   "YouTube packaging (thumbnails, title, description, tags) has its own chat on the video's YouTube page:",
   "if the creator asks for it here, say it's done there (Publish to YouTube on the projects page).",
+  ...intelligenceContext("a storyboard, an edit, shorts or music"),
+  "For a short, a trending sound is often best: it can only be added in the YouTube app, so pick one (trending_music",
+  "plus web research for Shorts trends and the song's BPM), record it with save_sound_plan, cut to its tempo",
+  "(bin/ave tempo <short> --bpm N), and render the version without music (bin/ave render <short> --for-app).",
+  "Never download a song or edit it into the video. Studio-composed or licensed music stays the fallback (record it",
+  "with declare_traits music_source); those shorts upload from the studio as usual.",
   playbookContext(),
 ].join("\n");
 
@@ -56,10 +71,14 @@ const youtubeContext = (project: string): string => [
   "languages and YouTube's two questions. Follow docs/agent/packaging_for_youtube.md and the playbook below.",
   `Read what you need from the media workspace (${mediaHome()}): projects/${project}/storyboard.json, its newest`,
   `renders/*.manifest.json (chapters), export/${project}.chapters.txt, and the playbook.`,
-  "Use your studio tools: make_thumbnails (then Read the images and judge them), save_package, choose_thumbnail.",
+  "Use your studio tools: make_thumbnails (then Read the images and judge them), save_package, choose_thumbnail,",
+  "and the intelligence tools below.",
   "They are the only way to write here. You can't edit the storyboard, other files or render: for those, tell",
   "the creator to use the project chat. The creator reviews, edits and approves the package next to this chat",
   "and uploads it (always private); you never upload.",
+  ...intelligenceContext("thumbnails, a title or a description"),
+  "When you save the package, pass the chosen thumbnail's traits (thumb_subject, thumb_text, thumb_faces, thumb_style),",
+  "so the studio learns which thumbnails get clicked.",
   playbookContext(),
 ].join("\n");
 
@@ -79,12 +98,10 @@ export interface ScopeProfile {
   context: string;
 }
 
-/** Tools, limits and instructions for one conversation. */
-export const scopeProfile = (c: Conversation): ScopeProfile => c.scope === "youtube"
-  ? {
-    allowedTools: [...YOUTUBE_TOOLS],
-    disallowedTools: YOUTUBE_DENIED,
-    mcpServers: { [STUDIO_SERVER]: youtubeToolServer(c.owner) },
-    context: studioContext(c),
-  }
-  : { allowedTools: [...PRE_APPROVED_COMMANDS], disallowedTools: [], context: studioContext(c) };
+/** Tools, limits and instructions for one conversation (the Ideas space reads the intelligence too). */
+export const scopeProfile = (c: Conversation): ScopeProfile => {
+  const studio = { mcpServers: { [STUDIO_SERVER]: studioToolServer(c) } };
+  return c.scope === "youtube"
+    ? { allowedTools: studioToolIds(c), disallowedTools: YOUTUBE_DENIED, ...studio, context: studioContext(c) }
+    : { allowedTools: [...PRE_APPROVED_COMMANDS, ...studioToolIds(c)], disallowedTools: [], ...studio, context: studioContext(c) };
+};

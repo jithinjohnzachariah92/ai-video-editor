@@ -105,6 +105,20 @@ A local web app for the agent lives in `web/` (Next.js + TypeScript). `bin/start
   expire after 7 days), and create an OAuth client of type **Desktop app**. Paste its JSON on the YouTube
   account page and click **Connect**. Phone-verify the channel (youtube.com/verify) so custom thumbnails
   are allowed. The client and the sign-in token are kept in the macOS Keychain, never in a file.
+- **Analytics and intelligence:** the **Analytics** page brings in your channel's numbers (every 6 hours, or
+  **Sync now**): views, watch time, average % viewed, impressions and CTR, and for each video its retention
+  curve (with the biggest drops named by shot and chapter), traffic sources and YouTube search terms.
+  *What your numbers say* compares your videos' choices (thumbnail subject and text, title shape, length,
+  hook, pace, music) like with like, with how sure it is; *What's working in a niche* finds recent videos
+  that beat their channel's size. The project, YouTube and Ideas chats read all of it, plus
+  `docs/agent/youtube_principles.md` (YouTube's own guidance, sourced), before proposing edits, shorts, music
+  or packages, and say which finding each choice follows. Analytics need two more APIs enabled in Google
+  Cloud (*YouTube Analytics API*, *YouTube Reporting API*) and a **Reconnect** on YouTube account; impressions
+  and CTR start about a day after the first sync.
+- **Trending sounds for shorts:** YouTube's trending sounds can only be added in the YouTube app. The project
+  chat picks one (YouTube's music chart plus research), cuts the short to its tempo (`ave tempo`) and renders
+  a version without music (`ave render --for-app`); the short's YouTube page walks you through posting it from
+  your phone and linking it back, so its numbers count.
 - **Live activity and recovery:** the chat always shows what the agent is doing (with a timer) and the
   render's stage, shots and time left. Full renders run detached, so they keep going if the agent, the
   studio or your Mac's sleep interrupts things; a render cut off by a logout or restart resumes by itself

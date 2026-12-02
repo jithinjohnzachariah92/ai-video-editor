@@ -1,0 +1,177 @@
+/**
+ * The studio's own tools for the agent, served in-process (one MCP server per turn, bound to the
+ * conversation's project). Every chat gets the intelligence tools: what the channel's numbers say, a
+ * video's report against its edit, what works in a niche, and declaring a video's traits. The YouTube
+ * chat adds its packaging tools (youtubeTools.ts). All are pre-approved: they read the studio's data,
+ * search YouTube within a daily budget, or write only to this project's package and traits.
+ */
+import { createSdkMcpServer, tool, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+
+import { METRICS, type Metric } from "@/lib/insights";
+import { DECLARED_TRAITS, type Traits } from "@/lib/traits";
+import type { Conversation } from "@/server/agent/conversations";
+import { youtubePackagingTools, YOUTUBE_TOOL_NAMES } from "@/server/agent/youtubeTools";
+import { channelIntelligence, saveProjectTraits, saveVideoTraits } from "@/server/analytics/intelligence";
+import { musicChart, saveSoundPlan, type MusicChart, type SoundPlan } from "@/server/analytics/music";
+import { nicheResearch, type NicheQuery, type NicheResult } from "@/server/analytics/niche";
+import { videoRow, videosOfProject } from "@/server/analytics/store";
+import { TRAFFIC_LABELS, videoAnalytics } from "@/server/analytics/views";
+import { getDb, type StudioDb } from "@/server/db/client";
+import { SPACES } from "@/server/workspace/projectNames";
+import { accessToken } from "@/server/youtube/googleAuth";
+
+export const STUDIO_SERVER = "studio";
+export const INSIGHT_TOOL_NAMES = ["channel_insights", "video_report", "niche_research", "declare_traits", "trending_music", "save_sound_plan"] as const;
+export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
+
+/** The pre-approved studio tools of a conversation, as the SDK names them. */
+export const studioToolIds = (c: Conversation): string[] => toolNames(c).map(toolId);
+
+/** The Ideas space has no project of its own: it reads the intelligence but declares nothing. */
+const PROJECT_ONLY = new Set(["declare_traits", "save_sound_plan"]);
+/** The sound plan is part of the edit (the project chat); the YouTube chat packages what was made. */
+const EDIT_ONLY = new Set(["save_sound_plan"]);
+const toolNames = (c: Conversation): string[] => [
+  ...INSIGHT_TOOL_NAMES.filter((n) => !(SPACES.has(c.owner) && PROJECT_ONLY.has(n)) && !(c.scope !== "edit" && EDIT_ONLY.has(n))),
+  ...(c.scope === "youtube" ? YOUTUBE_TOOL_NAMES : []),
+];
+
+const text = (body: unknown, isError = false) =>
+  ({ content: [{ type: "text" as const, text: typeof body === "string" ? body : JSON.stringify(body, null, 1) }], ...(isError ? { isError } : {}) });
+
+const round = (v: number | null | undefined, digits = 3) => (v == null ? null : Number(v.toFixed(digits)));
+
+export interface InsightToolDeps {
+  getDb: () => StudioDb;
+  search: (db: StudioDb, q: NicheQuery) => Promise<NicheResult>;
+  chart: (db: StudioDb, region: string) => Promise<MusicChart>;
+}
+
+const defaultDeps: InsightToolDeps = {
+  getDb,
+  search: (db, q) => nicheResearch(db, q, { token: () => accessToken(), fetchFn: fetch }),
+  chart: (db, region) => musicChart(db, region, { token: () => accessToken(), fetchFn: fetch }),
+};
+
+/** The intelligence tools' handlers for one conversation, separate from the SDK wiring so they can be tested. */
+export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = defaultDeps) => ({
+  channel_insights: async ({ kind }: { kind?: "shorts" | "videos" }) => {
+    const { records, insights, baselines } = channelIntelligence(deps.getDb());
+    if (!records.length) return text("No channel analytics yet: the creator connects YouTube (with analytics) and the studio syncs. Fall back on docs/agent/youtube_principles.md.");
+    const kinds = kind ? [kind] : (["videos", "shorts"] as const);
+    return text({
+      note: "Computed from the channel's own numbers. Confidence: anecdotal (<5 videos a side) = a hint to test, not a rule; emerging (5-14); consistent (15+). Correlation, not proof.",
+      baselines: Object.fromEntries(kinds.map((k) => [k, Object.fromEntries((Object.keys(METRICS) as Metric[]).map((m) => [METRICS[m].label, baselines[k][m]]))])),
+      insights: insights.filter((i) => kinds.includes(i.kind)).slice(0, 15).map((i) => ({ statement: i.statement, confidence: i.confidence, metric: i.metric, trait: i.trait })),
+      videos: records.filter((r) => kinds.includes(r.short ? "shorts" : "videos")).map((r) => ({
+        youtube_id: r.youtubeId, title: r.title, project: r.project,
+        ctr: round(r.metrics.ctr), avg_pct_viewed: round(r.metrics.viewedPct, 1), hook_hold: round(r.metrics.hookHold), views_first_7_days: r.metrics.views7,
+        traits: r.traits,
+      })),
+    });
+  },
+
+  video_report: async ({ youtube_id, project }: { youtube_id?: string; project?: string }) => {
+    const db = deps.getDb();
+    const id = youtube_id ?? videosOfProject(db, project ?? c.owner)[0]?.youtubeId;
+    if (!id || !videoRow(db, id)) return text(`No synced YouTube video for ${youtube_id ?? project ?? c.owner} yet.`, true);
+    const a = videoAnalytics(db, id)!;
+    return text({
+      title: a.video.title, published: a.video.publishedAt, project: a.video.project, short: a.video.short, duration_s: a.duration,
+      lifetime: { views: a.video.viewCount, likes: a.video.likeCount, comments: a.video.commentCount },
+      avg_pct_viewed: round(a.totals?.viewedPct, 1), impressions: a.totals?.impressions, ctr: round(a.totals?.ctr),
+      hook_hold: round(a.hookHold),
+      biggest_drops: a.drops.map((d) => ({ at_s: Math.round(d.seconds), lost_points: Math.round(d.lost * 100), chapter: d.chapter?.title ?? null,
+        shot: d.shot ? { index: d.shot.index, clip: d.shot.clip, text: d.shot.text } : null })),
+      retention_vs_similar_length: a.retention.length ? round(a.retention.reduce((s, r) => s + (r.relativePerformance ?? 0.5), 0) / a.retention.length, 2) : null,
+      traffic: a.traffic.map((t) => ({ source: TRAFFIC_LABELS[t.source] ?? t.source, views: t.views })),
+      search_terms: a.searchTerms.slice(0, 15).map((t) => ({ term: t.term, views: t.views })),
+      techniques: a.techniques,
+    });
+  },
+
+  niche_research: async (q: { query: string; kind: "shorts" | "videos"; days?: number }) => {
+    try {
+      const result = await deps.search(deps.getDb(), { query: q.query, kind: q.kind, days: q.days ?? 90 });
+      return text({
+        note: "Recent videos that beat their channel's size the most (views per subscriber, subscribers floored at 1,000). Learn patterns from them (topic angle, title shape, thumbnail idea, length); never copy titles, thumbnails or footage.",
+        query: result.query, searched_at: result.at, from_cache: result.cached,
+        outliers: result.outliers.map((o) => ({ title: o.title, channel: o.channel, views: o.views, subscribers: o.subscribers,
+          outlier_score: round(o.outlierScore, 2), views_per_day: Math.round(o.viewsPerDay), duration_s: o.durationSeconds,
+          published: o.publishedAt.slice(0, 10), thumbnail: o.thumbnailUrl, url: o.url })),
+      });
+    } catch (error) {
+      return text(`Niche research failed: ${(error as Error).message}`, true);
+    }
+  },
+
+  trending_music: async ({ region }: { region?: string }) => {
+    try {
+      const chart = await deps.chart(deps.getDb(), region ?? "GB");
+      return text({
+        note: "YouTube's chart of the most popular music videos in the region (not a list of trending Shorts sounds, which YouTube doesn't publish). " +
+          "Check what's trending on Shorts with web research too, find the song's BPM, and make sure the sound is offered in the YouTube app's sound library. " +
+          "Never download or edit the song into the video: the creator adds it in the app (render the app version: bin/ave render <short> --for-app).",
+        region: chart.region, as_of: chart.at, from_cache: chart.cached,
+        songs: chart.songs.slice(0, 30).map((s) => ({ rank: s.rank, title: s.title, channel: s.channel, views: s.views, url: s.url })),
+      });
+    } catch (error) {
+      return text(`Couldn't read YouTube's music chart: ${(error as Error).message}`, true);
+    }
+  },
+
+  save_sound_plan: async (plan: Omit<SoundPlan, "decidedAt">) => {
+    const problems = saveSoundPlan(c.owner, plan);
+    if (problems.length) return text(`Not saved:\n- ${problems.join("\n- ")}`, true);
+    saveProjectTraits(c.owner, { music_source: "trending sound (app)" });
+    return text(`Saved the sound plan for ${c.owner}. Next: bin/ave tempo ${c.owner} --bpm ${plan.bpm} --beats ${plan.beatsPerCut}, ` +
+      `then bin/ave render ${c.owner} --for-app (no music, for the YouTube app). The creator posts it from the YouTube page.`);
+  },
+
+  declare_traits: async ({ traits, youtube_id }: { traits: Traits; youtube_id?: string }) => {
+    if (youtube_id) {
+      if (c.scope !== "youtube") return text("Declare traits on other channel videos from the YouTube chat.", true);
+      const db = deps.getDb();
+      if (!videoRow(db, youtube_id)) return text(`${youtube_id} isn't a synced video of this channel.`, true);
+      const problems = saveVideoTraits(db, youtube_id, traits);
+      return problems.length ? text(`Not saved:\n- ${problems.join("\n- ")}`, true) : text(`Saved traits on ${youtube_id}.`);
+    }
+    const problems = saveProjectTraits(c.owner, traits);
+    return problems.length ? text(`Not saved:\n- ${problems.join("\n- ")}`, true) : text(`Saved traits for ${c.owner}.`);
+  },
+});
+
+const traitShape = z.record(z.string(), z.string())
+  .describe(`Allowed: ${Object.entries(DECLARED_TRAITS).map(([k, v]) => `${k} (${v.join(" | ")})`).join("; ")}`);
+
+/** The studio tools server for one turn of one conversation. */
+export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstance => {
+  const h = insightToolHandlers(c);
+  const names = new Set(toolNames(c));
+  return createSdkMcpServer({
+    name: STUDIO_SERVER,
+    version: "1.0.0",
+    alwaysLoad: true,
+    tools: [
+      tool("channel_insights", "What the channel's own numbers say: baselines, findings by trait with confidence, and every video's results and traits. Read before proposing a storyboard, a short, music or a package.",
+        { kind: z.enum(["shorts", "videos"]).optional() }, (args) => h.channel_insights(args)),
+      tool("video_report", "One channel video's numbers against its edit: retention drops placed on shots and chapters, the hook's result, CTR, traffic, search terms. Defaults to this project's video.",
+        { youtube_id: z.string().optional(), project: z.string().optional() }, (args) => h.video_report(args)),
+      tool("niche_research", "What works beyond the channel: recent videos on a topic that beat their channel's size. Uses a limited daily search budget; results are cached a day.",
+        { query: z.string().describe("e.g. london christmas lights walk"), kind: z.enum(["shorts", "videos"]), days: z.number().optional().describe("look back this many days (7-365, default 90)") },
+        (args) => h.niche_research(args)),
+      tool("declare_traits", "Record choices that can't be read from files (what the thumbnail shows, where the music comes from) so the studio can learn what works. Without youtube_id: this project.",
+        { traits: traitShape, youtube_id: z.string().optional() }, (args) => h.declare_traits(args)),
+      tool("trending_music", "YouTube's chart of the most popular music videos in a region (default GB): a starting point for a short's sound, with web research for Shorts trends.",
+        { region: z.string().optional().describe("two-letter region code, e.g. GB") }, (args) => h.trending_music(args)),
+      tool("save_sound_plan", "Record the sound chosen for this short (added in the YouTube app when posting): song, BPM, the part to use and why.",
+        {
+          title: z.string(), artist: z.string(), url: z.string().optional(), bpm: z.number(), beatsPerCut: z.number().describe("beats per cut: 2 for most shorts, 4 for slow edits"),
+          section: z.string().describe("which part of the song to pick in the app, e.g. the chorus from 0:45"),
+          why: z.string().describe("why it fits, naming the trend or finding (and its source)"), source: z.enum(["chart", "research"]),
+        }, (args) => h.save_sound_plan(args)),
+      ...(c.scope === "youtube" ? youtubePackagingTools(c.owner) : []),
+    ].filter((t) => names.has(t.name)),
+  });
+};

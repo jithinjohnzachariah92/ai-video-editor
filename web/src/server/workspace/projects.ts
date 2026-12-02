@@ -11,7 +11,7 @@ import { paths, projectRunsDir, projectWorkingDir } from "@/server/workspace/pat
 
 export interface RenderManifestSummary {
   runId: string;
-  purpose: "final" | "test";
+  purpose: "final" | "test" | "app";
   renderedAt: string;
   resolution: string | null;
   is4k: boolean | null;
@@ -91,7 +91,7 @@ const toManifestSummary = (manifest: unknown): RenderManifestSummary | null => {
   const output = isRecord(manifest.output) ? manifest.output : {};
   return {
     runId: String(manifest.run_id ?? ""),
-    purpose: manifest.purpose === "test" ? "test" : "final",
+    purpose: manifest.purpose === "test" || manifest.purpose === "app" ? manifest.purpose : "final",
     renderedAt: String(manifest.rendered_at ?? ""),
     resolution: typeof output.resolution === "string" ? output.resolution : null,
     is4k: typeof output.is_4k === "boolean" ? output.is_4k : null,
@@ -146,7 +146,8 @@ export const loadProject = async (name: string): Promise<ProjectOverview | null>
   }
   const sb = isRecord(storyboard) ? storyboard : {};
   const id = await readIdentity(dir, sb);
-  const finals = await newestManifest(join(dir, "renders"), (m) => m.purpose !== "test");
+  // only final renders describe the video (older manifests have no purpose: they are finals)
+  const finals = await newestManifest(join(dir, "renders"), (m) => m.purpose === undefined || m.purpose === "final");
   const lastTest = await newestManifest(join(projectWorkingDir(name), "tests"), () => true);
   const lastRender = finals.summary;
   const storyboardStat = await stat(join(dir, "storyboard.json")).catch(() => null);

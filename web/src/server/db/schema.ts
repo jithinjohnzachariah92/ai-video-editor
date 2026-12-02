@@ -159,35 +159,109 @@ export const packages = sqliteTable("packages", {
   createdAt: createdAt(),
 });
 
-export const publications = sqliteTable("publications", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  videoId: integer("video_id").notNull().unique().references(() => videos.id, { onDelete: "cascade" }),
-  youtubeId: text("youtube_id").notNull().unique(),
-  privacy: text("privacy", { enum: ["private", "unlisted", "public", "scheduled"] }).notNull(),
+/*
+ * YouTube analytics (server/analytics/). Keyed by the YouTube video id, because the channel's history
+ * includes videos the studio didn't make; a video links to its studio project when there is one.
+ */
+
+/** Every video on the connected channel, refreshed by the analytics sync (YouTube Data API). */
+export const ytVideos = sqliteTable("yt_videos", {
+  youtubeId: text("youtube_id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
   publishedAt: text("published_at"),
-  createdAt: createdAt(),
+  durationSeconds: real("duration_seconds"),
+  /** From the video's own stream (owner-only fileDetails): taller than wide. */
+  vertical: integer("vertical", { mode: "boolean" }),
+  privacy: text("privacy"),
+  thumbnailUrl: text("thumbnail_url"),
+  /** Lifetime counters as YouTube shows them (statistics), refreshed each sync. */
+  viewCount: integer("view_count"),
+  likeCount: integer("like_count"),
+  commentCount: integer("comment_count"),
+  /** The studio project this video came from (an upload, or a short posted from the app and linked). */
+  project: text("project"),
+  syncedAt: text("synced_at").notNull(),
+}, (t) => [index("yt_videos_project").on(t.project)]);
+
+/** One day of one video (YouTube Analytics API, dimension day). Days are re-read until they settle. */
+export const ytDailyMetrics = sqliteTable("yt_daily_metrics", {
+  youtubeId: text("youtube_id").notNull(),
+  day: text("day").notNull(),
+  views: integer("views").notNull().default(0),
+  engagedViews: integer("engaged_views"),
+  minutesWatched: real("minutes_watched").notNull().default(0),
+  averageViewDuration: real("average_view_duration"),
+  averageViewPercentage: real("average_view_percentage"),
+  likes: integer("likes"),
+  comments: integer("comments"),
+  shares: integer("shares"),
+  subscribersGained: integer("subscribers_gained"),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.day] })]);
+
+/** Thumbnail impressions and click-through rate per video per day (Reporting API, channel_reach_basic_a1). */
+export const ytReachDaily = sqliteTable("yt_reach_daily", {
+  youtubeId: text("youtube_id").notNull(),
+  day: text("day").notNull(),
+  impressions: integer("impressions").notNull(),
+  /** 0..1, as YouTube reports it. */
+  ctr: real("ctr").notNull(),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.day] })]);
+
+/** The latest retention curve of a video: 100 points across its length (0..1). */
+export const ytRetention = sqliteTable("yt_retention", {
+  youtubeId: text("youtube_id").notNull(),
+  position: real("position").notNull(),
+  /** Share of viewers still watching at this point (can exceed 1 where people rewatch). */
+  watchRatio: real("watch_ratio").notNull(),
+  /** Compared with videos of similar length on YouTube: 0..1, 0.5 = typical. */
+  relativePerformance: real("relative_performance"),
+  capturedOn: text("captured_on").notNull(),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.position] })]);
+
+/** Where a video's views came from over its life (traffic source types), latest reading. */
+export const ytTraffic = sqliteTable("yt_traffic", {
+  youtubeId: text("youtube_id").notNull(),
+  source: text("source").notNull(),
+  views: integer("views").notNull(),
+  minutesWatched: real("minutes_watched"),
+  capturedOn: text("captured_on").notNull(),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.source] })]);
+
+/** What people searched on YouTube before watching (top 25), latest reading. */
+export const ytSearchTerms = sqliteTable("yt_search_terms", {
+  youtubeId: text("youtube_id").notNull(),
+  term: text("term").notNull(),
+  views: integer("views").notNull(),
+  capturedOn: text("captured_on").notNull(),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.term] })]);
+
+/**
+ * Choices on a channel video that can't be read from its files: what its thumbnail shows, its title
+ * style... declared by the agent (YouTube chat) or the creator. Studio-made videos keep theirs in
+ * projects/<name>/youtube_traits.json, beside the package.
+ */
+export const ytVideoTraits = sqliteTable("yt_video_traits", {
+  youtubeId: text("youtube_id").notNull(),
+  key: text("key").notNull(),
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.key] })]);
+
+/** Reporting API reports already read (they stay downloadable for 30-60 days; each is read once). */
+export const ytReportsRead = sqliteTable("yt_reports_read", {
+  reportId: text("report_id").primaryKey(),
+  startTime: text("start_time"),
+  rows: integer("rows").notNull(),
+  readAt: text("read_at").notNull(),
 });
 
-export const metricSnapshots = sqliteTable("metric_snapshots", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  publicationId: integer("publication_id").notNull().references(() => publications.id, { onDelete: "cascade" }),
-  day: text("day").notNull(),
-  views: integer("views"),
-  watchHours: real("watch_hours"),
-  avgViewPercent: real("avg_view_percent"),
-  impressionsCtr: real("impressions_ctr"),
-  subscribersGained: integer("subscribers_gained"),
-  trafficSources: text("traffic_sources", { mode: "json" }),
-  searchTerms: text("search_terms", { mode: "json" }),
-}, (t) => [uniqueIndex("metric_snapshots_publication_day").on(t.publicationId, t.day)]);
-
-export const retentionPoints = sqliteTable("retention_points", {
-  publicationId: integer("publication_id").notNull().references(() => publications.id, { onDelete: "cascade" }),
-  /** 0..1 position in the video. */
-  position: real("position").notNull(),
-  audienceRatio: real("audience_ratio").notNull(),
-  capturedOn: text("captured_on").notNull(),
-}, (t) => [primaryKey({ columns: [t.publicationId, t.capturedOn, t.position] })]);
+/** Small facts the analytics sync keeps between runs (reporting job id, last sync, last problem). */
+export const syncState = sqliteTable("sync_state", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" }),
+  updatedAt: text("updated_at").notNull(),
+});
 
 export const experiments = sqliteTable("experiments", {
   id: integer("id").primaryKey({ autoIncrement: true }),

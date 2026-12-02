@@ -91,8 +91,8 @@ export const createRenderSupervisor = (deps: SupervisorDeps) => {
 
   /** Act once on a run that is no longer running. Safe to call repeatedly. */
   const handleRun = async (project: string, run: RunSummary): Promise<void> => {
-    // test renders are quick previews the agent waits for: not resumed, no notices
-    if (run.command !== "render" || run.purpose === "test" || run.status === "running" || inFlight.has(run.runId)) return;
+    // only final renders are supervised: tests and app versions are quick, and the agent waits for them
+    if (run.command !== "render" || run.purpose !== "final" || run.status === "running" || inFlight.has(run.runId)) return;
     if (recorded(run.runId)) return;
     inFlight.add(run.runId);
     try {

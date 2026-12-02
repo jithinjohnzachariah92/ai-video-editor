@@ -2,6 +2,7 @@ import { join } from "node:path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AppPostCard } from "@/components/AppPostCard";
 import { ProjectConsole } from "@/components/ProjectConsole";
 import { ProjectStream } from "@/components/ProjectStream";
 import { VideoHeader } from "@/components/VideoHeader";
@@ -17,11 +18,14 @@ import { toMediaUrl } from "@/server/media/mediaFiles";
 import { approvedRunId } from "@/server/publishing/publishApproval";
 import { paths } from "@/server/workspace/paths";
 import { isValidProjectName } from "@/server/workspace/projectNames";
-import { stageOf } from "@/server/workspace/projectStages";
+import { stageOf, uploadedRunOf } from "@/server/workspace/projectStages";
 import { loadProject } from "@/server/workspace/projects";
 import { readPackage, thumbnailOptions } from "@/server/youtube/packageFiles";
 import { projectReadiness } from "@/server/youtube/projectReadiness";
-import { currentRenderUpload, doneUploadFor, toUploadView } from "@/server/youtube/uploadStore";
+import { readSoundPlan } from "@/server/analytics/music";
+import { videosOfProject } from "@/server/analytics/store";
+import { appVersion, linkCandidates } from "@/server/youtube/appPost";
+import { currentRenderUpload, toUploadView } from "@/server/youtube/uploadStore";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +57,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
   const project = await loadProject(name);
   if (!project) notFound();
   const db = getDb();
-  const uploadedRun = project.lastRender ? doneUploadFor(db, name, project.lastRender.runId)?.runId ?? null : null;
+  const uploadedRun = uploadedRunOf(db, project);
   const stage = stageOf(project, approvedRunId(db, name), uploadedRun);
   const projectPath = `/projects/${encodeURIComponent(name)}`;
 
@@ -84,6 +88,9 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
   // only this render's uploads count: an earlier render's upload says nothing about this one
   const upload = currentRenderUpload(db, name, project.lastRender.runId);
   const chat = conversation(name, "youtube");
+  const short = project.kind === "short" || project.format === "vertical";
+  const app = short ? appVersion(name) : null;
+  const plan = short ? readSoundPlan(name) : null;
   const thumbs = thumbnailOptions(name)
     .map((path) => ({ path, url: toMediaUrl(join(paths().projects, name, path)) ?? "" }))
     .filter((t) => t.url);
@@ -105,6 +112,14 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
         <ProjectConsole initialEvents={readConversation(chat)} initialBusy={agentRunner().isBusy(chat)}
           emptyHint={YOUTUBE_HINT} quickReplies={YOUTUBE_REPLIES} />
         <aside className="side">
+          {short && (
+            <AppPostCard project={name} plan={plan} connected={readiness.connected}
+              app={app ? { url: toMediaUrl(app.path) ?? "", madeAt: app.madeAt, durationSeconds: app.durationSeconds } : null}
+              appIsCurrent={Boolean(app && project.lastRender && app.madeAt >= project.lastRender.renderedAt)}
+              linked={videosOfProject(db, name).map((v) => ({ youtubeId: v.youtubeId, title: v.title }))}
+              candidates={linkCandidates(db, name, app).map((v) => ({ youtubeId: v.youtubeId, title: v.title, publishedAt: v.publishedAt,
+                durationSeconds: v.durationSeconds, thumbnailUrl: v.thumbnailUrl, lengthMatches: v.lengthMatches }))} />
+          )}
           <YouTubeCard project={name} pkg={pkg?.data ?? null} thumbnails={thumbs}
             packageSubject={readiness.packageSubject} packageApproved={readiness.packageApproved}
             packageForThisRender={readiness.packageForThisRender} problems={readiness.problems} blockers={readiness.blockers}

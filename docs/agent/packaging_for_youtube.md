@@ -34,6 +34,10 @@ In a terminal, the same work is `bin/ave thumbnails` and `bin/ave package` (both
    `bin/ave package <name>` shows it with any problems. `for_render` = the newest manifest in
    `projects/<name>/renders/` (the approved render). To switch thumbnails, use `choose_thumbnail` (or save
    the package again); never edit `package.json` by hand.
+   Before writing, read `channel_insights` (what titles and thumbnails got clicked on this channel),
+   `video_report` for the video (its YouTube search terms) and `docs/agent/youtube_principles.md`;
+   `niche_research` shows what's working on the topic. When saving, pass the chosen thumbnail's
+   `traits` (thumb_subject, thumb_text, thumb_faces, thumb_style) so the studio learns what gets clicked.
 4. Tell the user it's ready: the title, the description's first two lines, the thumbnail options, and
    any question you couldn't settle. They review and approve it next to the chat. Any change you save
    after they approved needs approving again.

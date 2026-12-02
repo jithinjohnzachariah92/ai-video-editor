@@ -7,6 +7,7 @@ interface Status {
   clientConfigured: boolean;
   connected: boolean;
   channel: { id: string; title: string; thumbnail: string | null } | null;
+  analyticsAllowed: boolean;
   uploadsToday: number;
   uploadLimit: number;
   error: string | null;
@@ -60,7 +61,19 @@ export const YouTubeConnection = ({ status }: { status: Status }) => {
           {status.clientConfigured && <a className="btn primary small" href="/api/youtube/connect">{status.connected ? "Reconnect" : "Connect YouTube"}</a>}
           {status.connected && <button type="button" className="btn ghost small" disabled={busy} onClick={() => void call("/api/youtube/disconnect")}>Disconnect</button>}
         </div>
-        <p className="muted small">The studio asks only to upload videos and set thumbnails, and to read your channel's name.</p>
+        {status.connected && (
+          <p className="small">
+            Analytics:{" "}
+            {status.analyticsAllowed
+              ? <span className="badge stage-ready">allowed (read-only)</span>
+              : <><span className="badge warn-badge">not allowed yet</span> <span className="muted">Click Reconnect and allow &ldquo;View YouTube Analytics reports&rdquo;.</span></>}
+          </p>
+        )}
+        <p className="muted small">
+          The studio asks to upload videos and set thumbnails, to read your channel, and to read its analytics (views,
+          retention, impressions; never earnings). For analytics, enable the <em>YouTube Analytics API</em> and the{" "}
+          <em>YouTube Reporting API</em> in your Google Cloud project (APIs &amp; Services → Library).
+        </p>
       </div>
       <p className="muted small">Uploads today: {status.uploadsToday} / {status.uploadLimit} (YouTube's daily limit resets at midnight Pacific).</p>
       {error && <div className="banner error-banner">{error}</div>}

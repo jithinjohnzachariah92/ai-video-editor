@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
 import { logger } from "@/server/logging/logger";
 import { finishSignIn, loadClient } from "@/server/youtube/googleAuth";
+import { analyticsService } from "@/server/analytics/analyticsService";
 import { forgetChannel, uploader } from "@/server/youtube/youtubeService";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export const GET = async (request: Request) => {
     forgetChannel();
     logger.info("youtube", "connected");
     uploader().followUnsettled(); // checks that stopped for want of a sign-in pick up again
+    void analyticsService().syncNow(); // a new sign-in may bring the analytics permission: read the numbers now
     return back("connected=1");
   } catch (error) {
     logger.warn("youtube", "sign-in failed", error);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { AccountIcon, ContentIcon, IdeasIcon, PlaybookIcon } from "@/components/icons";
+import { AccountIcon, AnalyticsIcon, ContentIcon, IdeasIcon, PlaybookIcon } from "@/components/icons";
 import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
 
 export interface SidebarChannel {
@@ -15,6 +15,7 @@ export interface SidebarChannel {
 
 const SECTIONS: { href: string; label: string; icon: ReactNode; match: (path: string) => boolean }[] = [
   { href: "/", label: "Content", icon: <ContentIcon />, match: (p) => p === "/" || p.startsWith("/projects") },
+  { href: "/analytics", label: "Analytics", icon: <AnalyticsIcon />, match: (p) => p.startsWith("/analytics") },
   { href: "/ideas", label: "Ideas", icon: <IdeasIcon />, match: (p) => p.startsWith("/ideas") },
   { href: "/playbook", label: "Playbook", icon: <PlaybookIcon />, match: (p) => p.startsWith("/playbook") },
   { href: YOUTUBE_ACCOUNT_PATH, label: "YouTube account", icon: <AccountIcon />, match: (p) => p.startsWith(YOUTUBE_ACCOUNT_PATH) },

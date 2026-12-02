@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { openDatabase } from "@/server/db/client";
 import {
-  ReconnectNeeded, accessToken, finishSignIn, parseClientJson, redirectUriFor, saveClient, startSignIn, type FetchFn,
+  ANALYTICS_SCOPE, ReconnectNeeded, accessToken, analyticsAllowed, disconnect, finishSignIn, parseClientJson, redirectUriFor, saveClient, startSignIn, type FetchFn,
 } from "@/server/youtube/googleAuth";
 import { memoryStore, setSecretStore } from "@/server/youtube/secretStore";
 import { createUploader } from "@/server/youtube/uploader";
@@ -41,6 +41,21 @@ describe("YouTube sign-in", () => {
     expect(await accessToken(google.fetchFn)).toBe("at-1");
     google.state.refreshInvalid = true;
     await expect(accessToken(google.fetchFn)).rejects.toBeInstanceOf(ReconnectNeeded);
+  });
+
+  it("asks for read-only analytics and remembers what Google actually granted", async () => {
+    const google = fakeGoogle();
+    const client = await saveClient(CLIENT_JSON);
+    const first = new URL(startSignIn(client, "http://localhost:3210/api/youtube/callback"));
+    expect(first.searchParams.get("scope")).toContain(ANALYTICS_SCOPE);
+    await finishSignIn(client, "c", first.searchParams.get("state")!, google.fetchFn);
+    expect(await analyticsAllowed()).toBe(false); // the person unticked it (or an older sign-in)
+    google.state.grantedScope += ` ${ANALYTICS_SCOPE}`;
+    const second = new URL(startSignIn(client, "http://localhost:3210/api/youtube/callback"));
+    await finishSignIn(client, "c2", second.searchParams.get("state")!, google.fetchFn);
+    expect(await analyticsAllowed()).toBe(true);
+    await disconnect(google.fetchFn);
+    expect(await analyticsAllowed()).toBe(false);
   });
 
   it("only lets the studio's own localhost receive the code", () => {

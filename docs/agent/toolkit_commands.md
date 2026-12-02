@@ -10,6 +10,9 @@ bin/ave speech <clip>                        # speech intervals (VAD)
 bin/ave new <name> --format vertical|landscape|square [--idea <id>]
 bin/ave render <name> [--detach]             # final render to export/ (--detach for full renders)
 bin/ave render <name> --test [--shots 3-17]  # preview to _working/<name>/tests/ (not a deliverable)
+bin/ave render <short> --for-app             # the edit without music -> export/<short>.app.mp4 (trending sound added in the YouTube app)
+bin/ave tempo <short> --bpm 104 [--beats 2] [--dry-run]  # snap shots to whole beats of the chosen song
+bin/ave poster <name>                        # a still of the final render for the studio (cached per render)
 bin/ave mark <name> test|video               # what a project is for (studio: Tests & scratch vs videos)
 bin/ave link <short> <long video>            # make a project a short of a long video (--unlink to undo)
 bin/ave thumbnails <name> --at "48:TEXT" ...  # thumbnail options from the final render (clean frames)

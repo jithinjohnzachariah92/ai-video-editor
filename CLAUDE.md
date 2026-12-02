@@ -16,4 +16,5 @@ The instructions are split by topic; each file below is loaded with this one.
 @docs/agent/packaging_for_youtube.md
 @docs/agent/editing_rules_of_thumb.md
 @docs/agent/channel_analytics_to_edits.md
+@docs/agent/youtube_principles.md
 @docs/agent/working_on_the_code.md

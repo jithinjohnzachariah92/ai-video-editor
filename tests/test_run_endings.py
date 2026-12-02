@@ -86,7 +86,7 @@ class DetachTests(unittest.TestCase):
         from ave.commands import render_video
         with tempfile.TemporaryDirectory() as d:
             job = SimpleNamespace(working_dir=Path(d), storyboard_path=Path(d) / "storyboard.json", name="reel")
-            args = SimpleNamespace(out=None, resume_of="20261127T090301Z-cb10", test=True, shots="2-5")
+            args = SimpleNamespace(out=None, resume_of="20261127T090301Z-cb10", test=True, shots="2-5", for_app=False)
             with mock.patch.object(render_video.subprocess, "Popen") as popen:
                 run_id, log_path = render_video.detach(job, args)
             argv = popen.call_args.args[0]

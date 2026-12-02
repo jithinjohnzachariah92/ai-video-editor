@@ -5,19 +5,18 @@
  * thumbnail options. Saving after the package was approved simply needs approving again (the approval
  * is bound to the package's exact content).
  */
-import { createSdkMcpServer, tool, type McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
+import { tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 
+import { validDeclared, type Traits } from "@/lib/traits";
+import { saveProjectTraits } from "@/server/analytics/intelligence";
 import { logger } from "@/server/logging/logger";
 import { loadProject } from "@/server/workspace/projects";
 import {
   problemLines, readPackage, runToolkit, savePackage, thumbnailOptions, type ToolkitRunner, type YouTubePackage,
 } from "@/server/youtube/packageFiles";
 
-export const STUDIO_SERVER = "studio";
 export const YOUTUBE_TOOL_NAMES = ["save_package", "make_thumbnails", "choose_thumbnail"] as const;
-/** As the SDK names them in allowedTools and tool calls. */
-export const YOUTUBE_TOOLS = YOUTUBE_TOOL_NAMES.map((n) => `mcp__${STUDIO_SERVER}__${n}`);
 
 const text = (body: string, isError = false) => ({ content: [{ type: "text" as const, text: body }], ...(isError ? { isError } : {}) });
 
@@ -31,6 +30,8 @@ const packageShape = {
   made_for_kids: z.boolean(),
   synthetic_media: z.boolean().describe("Realistic altered or AI-generated people, places or events"),
   thumbnail: z.string().optional().describe("thumbnails/thumb_<n>.jpg from the options"),
+  traits: z.record(z.string(), z.string()).optional()
+    .describe("What the chosen thumbnail shows, for learning what works: thumb_subject, thumb_text, thumb_faces, thumb_style"),
 };
 
 const momentShape = z.object({
@@ -43,20 +44,25 @@ export interface YouTubeToolDeps {
   run: ToolkitRunner;
   /** The final render the package is for: the studio decides, never the agent. */
   currentRenderId: (project: string) => Promise<string | null>;
+  saveTraits: (project: string, traits: Traits) => void;
 }
 
 const defaultDeps: YouTubeToolDeps = {
   run: runToolkit,
   currentRenderId: async (project) => (await loadProject(project))?.lastRender?.runId ?? null,
+  saveTraits: (project, traits) => { saveProjectTraits(project, traits); },
 };
 
 /** The tool handlers for one project, separate from the SDK wiring so they can be tested directly. */
 export const youtubeToolHandlers = (project: string, deps: YouTubeToolDeps = defaultDeps) => {
-  const save = async (data: Omit<YouTubePackage, "for_render">) => {
+  const save = async ({ traits, ...data }: Omit<YouTubePackage, "for_render"> & { traits?: Traits }) => {
     const runId = await deps.currentRenderId(project);
     if (!runId) return text("There's no final render to package yet.", true);
+    const traitProblems = traits ? validDeclared(traits) : [];
+    if (traitProblems.length) return text(`Not saved:\n- ${traitProblems.join("\n- ")}`, true);
     const problems = await savePackage(project, { ...data, for_render: runId } as YouTubePackage, deps.run);
     if (problems.length) return text(`Not saved:\n- ${problems.join("\n- ")}`, true);
+    if (traits) deps.saveTraits(project, traits);
     logger.info(`youtube ${project}`, `package saved by the agent (thumbnail ${data.thumbnail ?? "none"})`);
     return text(`Saved package.json for render ${runId}. The creator reviews and approves it on the YouTube page.`);
   };
@@ -83,27 +89,22 @@ export const youtubeToolHandlers = (project: string, deps: YouTubeToolDeps = def
       if (!thumbnailOptions(project).includes(thumbnail)) {
         return text(`${thumbnail} isn't one of the options: ${thumbnailOptions(project).join(", ") || "none yet"}.`, true);
       }
-      const { for_render: _ignored, ...rest } = current.data;
+      const { for_render: _ignored, ...rest } = current.data as YouTubePackage & { traits?: Traits };
       return save({ ...rest, thumbnail });
     },
   };
 };
 
-/** The in-process MCP server the YouTube conversation gets (one per turn, bound to its project). */
-export const youtubeToolServer = (project: string, deps?: YouTubeToolDeps): McpSdkServerConfigWithInstance => {
+/** The YouTube chat's packaging tools for one project (served with the insight tools by studioTools.ts). */
+export const youtubePackagingTools = (project: string, deps?: YouTubeToolDeps) => {
   const h = youtubeToolHandlers(project, deps);
-  return createSdkMcpServer({
-    name: STUDIO_SERVER,
-    version: "1.0.0",
-    alwaysLoad: true,
-    tools: [
-      tool("save_package", `Validate and save the YouTube package of ${project} for its current final render.`, packageShape,
-        (args) => h.save_package(args)),
-      tool("make_thumbnails", `Make thumbnail options for ${project} from moments of its final render (clean frames, house font).`,
-        { moments: z.array(momentShape), from_export: z.boolean().optional().describe("Use the rendered frame with its titles") },
-        (args) => h.make_thumbnails(args)),
-      tool("choose_thumbnail", `Set which thumbnail option the package of ${project} uses.`,
-        { thumbnail: z.string().describe("thumbnails/thumb_<n>.jpg") }, (args) => h.choose_thumbnail(args)),
-    ],
-  });
+  return [
+    tool("save_package", `Validate and save the YouTube package of ${project} for its current final render.`, packageShape,
+      (args) => h.save_package(args)),
+    tool("make_thumbnails", `Make thumbnail options for ${project} from moments of its final render (clean frames, house font).`,
+      { moments: z.array(momentShape), from_export: z.boolean().optional().describe("Use the rendered frame with its titles") },
+      (args) => h.make_thumbnails(args)),
+    tool("choose_thumbnail", `Set which thumbnail option the package of ${project} uses.`,
+      { thumbnail: z.string().describe("thumbnails/thumb_<n>.jpg") }, (args) => h.choose_thumbnail(args)),
+  ];
 };

@@ -1,6 +1,7 @@
 /**
  * Studio services that run for the life of the server process (started from instrumentation.ts):
- * close turns a previous process left "running", supervise renders, and continue unfinished YouTube uploads.
+ * close turns a previous process left "running", supervise renders, continue unfinished YouTube uploads,
+ * and keep the channel's analytics in sync.
  */
 import { agentRunner } from "@/server/agent/agentRunner";
 import { editConversation } from "@/server/agent/conversations";
@@ -11,6 +12,7 @@ import { getDb } from "@/server/db/client";
 import { setRunSettledHandler } from "@/server/events/projectWatcher";
 import { createRenderSupervisor, resumeRenderDetached, startRenderSupervisor } from "@/server/jobs/renderSupervisor";
 import { logger } from "@/server/logging/logger";
+import { analyticsService } from "@/server/analytics/analyticsService";
 import { uploader } from "@/server/youtube/youtubeService";
 
 const store = globalThis as typeof globalThis & {
@@ -50,5 +52,6 @@ export const startStudioServices = (): void => {
   } catch (error) {
     logger.error("studio", "couldn't resume YouTube uploads", error);
   }
-  logger.info("studio", "started: render supervisor running");
+  analyticsService().start();
+  logger.info("studio", "started: render supervisor and analytics sync running");
 };

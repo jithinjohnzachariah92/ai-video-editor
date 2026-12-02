@@ -152,6 +152,7 @@ web/
   server/logging/      studio logger (terminal + rotating file)
   server/agent/        conversations (a project's chats: edit, youtube), runner, scope profiles, youtubeTools
                        (the YouTube chat's typed tools), approvals, event bus
+  server/analytics/    sync (Analytics + Reporting APIs), store, views, intelligence (traits, insights), niche, music
   server/youtube/      googleAuth (OAuth + PKCE), secretStore (Keychain), youtubeApi, uploader (queue, resume,
                        follows YouTube's processing), processing (YouTube's answer as a state),
                        readiness (one answer for the button and the uploader), packageFiles (calls ave package)

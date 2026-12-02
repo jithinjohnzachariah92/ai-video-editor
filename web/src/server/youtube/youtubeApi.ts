@@ -36,15 +36,25 @@ export class SessionExpired extends Error {
 }
 
 const explain = (reason: string | null, status: number, message: string): string => {
-  if (reason === "quotaExceeded" || reason === "uploadLimitExceeded") {
+  if (reason === "uploadLimitExceeded") {
     return "YouTube's daily upload limit for this Google project is used up; it resets at midnight Pacific time.";
   }
+  if (reason === "quotaExceeded" || reason === "rateLimitExceeded" || reason === "RATE_LIMIT_EXCEEDED") {
+    return "YouTube's daily API allowance for this Google project is used up; it resets at midnight Pacific time.";
+  }
   if (reason === "youtubeSignupRequired") return "This Google account has no YouTube channel yet.";
+  if (reason === "accessNotConfigured" || reason === "SERVICE_DISABLED") {
+    return `${message.match(/YouTube [A-Za-z ]+API/)?.[0] ?? "This Google API"} isn't enabled for your Google Cloud project: ` +
+      "enable it under APIs & Services → Library (YouTube Analytics API and YouTube Reporting API), then sync again.";
+  }
+  if (reason === "insufficientPermissions" || reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT") {
+    return "The studio doesn't have permission for this yet: click Reconnect on the YouTube account page and allow analytics.";
+  }
   if (status === 401) return "YouTube refused the sign-in; reconnect YouTube in the studio.";
   return message || `YouTube answered ${status}`;
 };
 
-const toError = async (response: Response): Promise<YouTubeError> => {
+export const toError = async (response: Response): Promise<YouTubeError> => {
   let reason: string | null = null;
   let message = "";
   try {
@@ -58,7 +68,7 @@ const toError = async (response: Response): Promise<YouTubeError> => {
 };
 
 /** A failed request (no answer at all) as a transient YouTubeError. */
-const guarded = async (call: () => Promise<Response>): Promise<Response> => {
+export const guarded = async (call: () => Promise<Response>): Promise<Response> => {
   try {
     return await call();
   } catch (error) {

@@ -8,6 +8,7 @@ import {
   CONTENT_TABS, contentTab, FILTER_LABELS, matchesFilter, matchesSearch, parseFilter, parseTab, STAGE_FILTERS, TAB_LABELS,
   type ContentTab, type StageFilter,
 } from "@/lib/contentTabs";
+import { compact } from "@/lib/format";
 import { hasYouTubePage, STAGE_LABELS, youTubePagePath, type Stage } from "@/lib/projectStage";
 import { studioUrl } from "@/lib/uploadView";
 import { scopePath } from "@/server/agent/conversations";
@@ -96,6 +97,8 @@ const Row = ({ row, tab }: { row: ContentRow; tab: ContentTab }) => {
       <td><YouTubeCta project={p.name} stage={row.stage.stage} upload={row.upload} />{!hasYouTubePage(row.stage.stage) && <span className="muted">–</span>}</td>
       <td>{row.date ? <><div>{day(row.date.iso)}</div><div className="muted small">{row.date.label}</div></> : <span className="muted">–</span>}</td>
       <td className="num">{duration(p.lastRender?.durationSeconds) ?? <span className="muted">–</span>}</td>
+      <td className="num">{row.stats?.views != null ? <Link href={`/analytics/${row.stats.youtubeId}`}>{compact(row.stats.views)}</Link> : <span className="muted">–</span>}</td>
+      <td className="num">{row.stats?.comments != null ? compact(row.stats.comments) : <span className="muted">–</span>}</td>
     </tr>
   );
 };
@@ -168,7 +171,7 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
       {shown.length === 0 ? <p className="empty">{q || filter !== "all" ? "Nothing matches." : EMPTY[tab]}</p> : (
         <table className="content-table">
           <thead>
-            <tr><th>Video</th><th>Stage</th><th>YouTube</th><th>Date</th><th className="num">Length</th></tr>
+            <tr><th>Video</th><th>Stage</th><th>YouTube</th><th>Date</th><th className="num">Length</th><th className="num">Views</th><th className="num">Comments</th></tr>
           </thead>
           <tbody>{shown.map((row) => <Row key={row.project.name} row={row} tab={tab} />)}</tbody>
         </table>

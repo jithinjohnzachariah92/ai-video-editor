@@ -37,8 +37,21 @@ erDiagram
 ```
 
 ## Storage
-- Built so far: `projects`, `agent_sessions`, `agent_turns`, `run_notices`, `approvals` and `uploads`.
-  The rest of the diagram is the plan for later phases.
+- Built so far: `projects`, `agent_sessions`, `agent_turns`, `run_notices`, `approvals`, `uploads` and the
+  YouTube analytics tables below. The diagram's `PUBLICATION`, `METRIC_SNAPSHOT` and `RETENTION_POINT` were
+  replaced by them (keyed by the YouTube video id, because the channel includes videos the studio didn't
+  make); `TECHNIQUE`, `EXPERIMENT` and `INSIGHT` are still the plan (insights are computed on demand for now).
+- Analytics (`server/analytics/`, synced by the studio every 6 hours and on demand):
+  `yt_videos` (every channel video; `project` links it to a studio project: its upload, or a short posted
+  from the YouTube app and linked by the creator), `yt_daily_metrics` (per video per day: views, engaged
+  views, watch time, average view duration and %, likes, comments, shares, subscribers; recent days re-read
+  until they settle), `yt_reach_daily` (thumbnail impressions and CTR from the Reporting API's daily
+  `channel_reach_basic_a1` reports; `yt_reports_read` notes each report read), `yt_retention`,
+  `yt_traffic`, `yt_search_terms` (latest reading per video), `yt_video_traits` (declared traits of videos
+  the studio didn't make) and `sync_state` (reporting job id, last sync result, caches, daily search budget).
+- Declared traits of a studio project are in `projects/<name>/youtube_traits.json`; a short's chosen
+  trending sound is `projects/<name>/sound_plan.json`; its version without music is `export/<name>.app.mp4`
+  (manifest in `_working/<name>/app/`, purpose `app`). Only manifests with purpose `final` describe a video.
 - A video's YouTube package is a file, `projects/<name>/package.json` (written by the agent through
   `ave package`, edited on the video's YouTube page); thumbnail options are `projects/<name>/thumbnails/`.
   The `PACKAGE` table in the diagram is not used.
@@ -52,8 +65,7 @@ erDiagram
   the studio until it settles.
 - `uploads`: one row per upload attempt of a final render (status `uploading|done|failed|cancelled`,
   bytes sent, the resumable session URI, the exact metadata sent, thumbnail status, the YouTube id).
-  A render is uploaded at most once (one `done` row per run). It stands in for `PUBLICATION` until
-  analytics (phase 5) needs more.
+  A render is uploaded at most once (one `done` row per run).
 - `projects.kind` is `project` (a video project) or `space` (a conversation with no project, such as the
   Ideas space `_ideas`). Anything about videos filters on `kind = 'project'`.
 - Links between projects live in the storyboards (the files are the source of truth): a short's

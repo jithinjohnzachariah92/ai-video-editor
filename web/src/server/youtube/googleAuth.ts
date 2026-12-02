@@ -10,12 +10,17 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { secrets } from "@/server/youtube/secretStore";
 
-export const SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+export const UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
+/** Read-only YouTube Analytics and Reporting (views, retention, impressions, CTR): no monetary data. */
+export const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
+export const SCOPES = [UPLOAD_SCOPE, "https://www.googleapis.com/auth/youtube.readonly", ANALYTICS_SCOPE];
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const CLIENT_KEY = "google-oauth-client";
 const TOKEN_KEY = "youtube-refresh-token";
+/** The permissions Google actually granted at sign-in (space-separated), kept beside the token. */
+const GRANTED_KEY = "youtube-granted-scopes";
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
 export type FetchFn = typeof fetch;
@@ -96,11 +101,17 @@ export const finishSignIn = async (client: OAuthClient, code: string, state: str
   if (!response.ok) throw new Error(`Google refused the sign-in: ${data.error_description ?? data.error ?? response.status}`);
   if (!data.refresh_token) throw new Error("Google didn't return a refresh token. Remove the app's access in your Google account and connect again.");
   const granted = new Set((data.scope ?? "").split(" "));
-  if (!granted.has(SCOPES[0])) throw new Error("Upload permission wasn't granted. Connect again and allow managing your YouTube videos.");
+  if (!granted.has(UPLOAD_SCOPE)) throw new Error("Upload permission wasn't granted. Connect again and allow managing your YouTube videos.");
   await secrets().set(TOKEN_KEY, data.refresh_token);
+  await secrets().set(GRANTED_KEY, [...granted].join(" "));
 };
 
 export const isConnected = async (): Promise<boolean> => (await secrets().get(TOKEN_KEY)) !== null;
+
+/** What the sign-in allows (empty for sign-ins made before the studio recorded it: those need reconnecting for new features). */
+export const grantedScopes = async (): Promise<Set<string>> => new Set(((await secrets().get(GRANTED_KEY)) ?? "").split(" ").filter(Boolean));
+
+export const analyticsAllowed = async (): Promise<boolean> => (await grantedScopes()).has(ANALYTICS_SCOPE);
 
 /** A fresh access token (about an hour). */
 export const accessToken = async (fetchFn: FetchFn = fetch): Promise<string> => {
@@ -122,6 +133,7 @@ export const disconnect = async (fetchFn: FetchFn = fetch): Promise<void> => {
   const refresh = await secrets().get(TOKEN_KEY);
   if (refresh) await fetchFn(`${REVOKE_URL}?token=${encodeURIComponent(refresh)}`, { method: "POST" }).catch(() => undefined);
   await secrets().remove(TOKEN_KEY);
+  await secrets().remove(GRANTED_KEY);
 };
 
 /** Only a loopback origin may receive the code (the studio is local-only). */
