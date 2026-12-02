@@ -60,7 +60,8 @@ describe("the YouTube chat's limits", () => {
     expect(edit.context).toContain("has its own chat on the video's YouTube page");
     const ideas = studioToolIds(editConversation("_ideas"));
     expect(ideas).toContain("mcp__studio__niche_research");
-    expect(ideas).not.toContain("mcp__studio__declare_traits");
+    expect(ideas).toEqual(expect.arrayContaining(["mcp__studio__declare_traits", "mcp__studio__past_thumbnails"])); // on past videos only
+    expect(ideas).not.toContain("mcp__studio__save_sound_plan");
   });
 });
 

@@ -31,7 +31,7 @@ const packageShape = {
   synthetic_media: z.boolean().describe("Realistic altered or AI-generated people, places or events"),
   thumbnail: z.string().optional().describe("thumbnails/thumb_<n>.jpg from the options"),
   traits: z.record(z.string(), z.string()).optional()
-    .describe("What the chosen thumbnail shows, for learning what works: thumb_subject, thumb_text, thumb_faces, thumb_style"),
+    .describe("For learning what grows the channel: what the chosen thumbnail shows (thumb_subject, thumb_text, thumb_faces, thumb_style) and topic (a short reusable lowercase label)"),
 };
 
 const momentShape = z.object({

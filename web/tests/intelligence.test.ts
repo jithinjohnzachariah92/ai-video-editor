@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { baselines, computeInsights, confidenceFor, median, type VideoRecord } from "@/lib/insights";
-import { editTraits, lengthTrait, titleTraits, validDeclared, videoTraits } from "@/lib/traits";
+import { breakoutsOf, briefLines, growthBrief, sharedTraits } from "@/lib/growth";
+import { baselines, computeInsights, confidenceFor, median, summarise, type VideoRecord } from "@/lib/insights";
+import { descriptionTraits, editTraits, lengthTrait, titleTraits, validDeclared, videoTraits } from "@/lib/traits";
 import { conversation, editConversation } from "@/server/agent/conversations";
-import { insightToolHandlers } from "@/server/agent/studioTools";
-import { readProjectTraits, saveVideoTraits, videoDeclaredTraits, videoRecords } from "@/server/analytics/intelligence";
+import { insightToolHandlers, studioToolIds } from "@/server/agent/studioTools";
+import { readProjectTraits, relativeToPeers, saveVideoTraits, videoDeclaredTraits, videoRecords } from "@/server/analytics/intelligence";
 import { DAILY_SEARCHES, nicheResearch, scoreOutliers, SearchBudgetUsed } from "@/server/analytics/niche";
 import { replaceRetention, upsertDaily, upsertReach, upsertVideos } from "@/server/analytics/store";
 import { openDatabase } from "@/server/db/client";
@@ -15,14 +16,15 @@ import type { FetchFn } from "@/server/youtube/googleAuth";
 
 const rec = (id: string, traits: Record<string, string>, metrics: Partial<VideoRecord["metrics"]>, short = false): VideoRecord => ({
   youtubeId: id, title: id, short, project: null, traits,
-  metrics: { ctr: null, viewedPct: null, hookHold: null, views7: null, ...metrics },
+  metrics: { relViews7: null, subsPer1k: null, discovery: null, ctr: null, viewedPct: null, hookHold: null, views7: null, ...metrics },
 });
 
 describe("traits", () => {
   it("reads a title's shape", () => {
     expect(titleTraits("London Christmas Lights 2026: The Best Walking Route (With Maps)")).toEqual({
-      title_length: "over 60 chars", title_number: "no", title_year: "yes", title_question: "no", title_separator: "yes", title_caps: "no",
+      title_length: "over 60 chars", title_number: "no", title_year: "yes", title_question: "no", title_separator: "yes", title_caps: "no", title_hashtags: "none",
     });
+    expect(titleTraits("Christmas vibes #trending #christmas #uk #viral")).toMatchObject({ title_hashtags: "4+" });
     expect(titleTraits("We Finally Found Out the Baby's Gender!")).toMatchObject({ title_length: "under 40 chars", title_separator: "no" });
     expect(titleTraits("5 DAYS in the NICU")).toMatchObject({ title_number: "yes", title_caps: "yes" });
   });
@@ -68,9 +70,9 @@ describe("insights", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([1, 2, 3, 10])).toBe(2.5);
     const b = baselines([rec("a", {}, { ctr: 0.05 }), rec("b", {}, { ctr: 0.07 }), rec("s", {}, { hookHold: 0.7 }, true)]);
-    expect(b.videos.ctr?.median).toBeCloseTo(0.06);
+    expect(b.videos.ctr?.typical).toBeCloseTo(0.06);
     expect(b.videos.ctr?.n).toBe(2);
-    expect(b.shorts.hookHold).toEqual({ median: 0.7, n: 1 });
+    expect(b.shorts.hookHold).toEqual({ typical: 0.7, n: 1 });
     expect(b.shorts.ctr).toBeNull();
   });
 });
@@ -167,7 +169,10 @@ describe("the agents' intelligence tools", () => {
     mkdirSync(join(home, "projects/vlog"), { recursive: true });
     db = openDatabase(join(home, "studio.db"));
   });
-  const deps = () => ({ getDb: () => db, search: async () => { throw new Error("offline"); }, chart: async () => { throw new Error("offline"); } });
+  const images: string[] = [];
+  const fakeImages: FetchFn = async (url) => { images.push(String(url)); return new Response(new Uint8Array([0xff, 0xd8, 0xff])); };
+  const deps = () => ({ getDb: () => db, fetchFn: fakeImages, thumbnailDir: join(home, "thumbs"),
+    search: async () => { throw new Error("offline"); }, chart: async () => { throw new Error("offline"); } });
 
   it("says plainly when there's no data, and reports search failures as errors", async () => {
     const h = insightToolHandlers(editConversation("vlog"), deps());
@@ -189,5 +194,73 @@ describe("the agents' intelligence tools", () => {
     expect(await yt.declare_traits({ traits: { thumb_faces: "yes" }, youtube_id: "nope" })).toMatchObject({ isError: true });
     writeFileSync(join(home, "projects/vlog/youtube_traits.json"), "not json");
     expect(readProjectTraits("vlog")).toEqual({});
+  });
+
+  it("lets the Ideas space describe past thumbnails, but not declare traits on a project it doesn't have", async () => {
+    upsertVideos(db, [
+      { youtubeId: "old1", title: "Old walk", description: "", publishedAt: "2025-01-01T00:00:00Z", durationSeconds: 600, vertical: false, privacy: "public", thumbnailUrl: null, viewCount: 900, likeCount: null, commentCount: null },
+      { youtubeId: "old2", title: "Old short", description: "", publishedAt: "2025-02-01T00:00:00Z", durationSeconds: 30, vertical: true, privacy: "public", thumbnailUrl: null, viewCount: 50, likeCount: null, commentCount: null },
+      { youtubeId: "hid", title: "Private", description: "", publishedAt: "2025-03-01T00:00:00Z", durationSeconds: 30, vertical: true, privacy: "private", thumbnailUrl: null, viewCount: 0, likeCount: null, commentCount: null },
+    ], new Map(), "x");
+    const ideas = insightToolHandlers(editConversation("_ideas"), deps());
+    const first = JSON.parse((await ideas.past_thumbnails({})).content[0].text);
+    expect(first.thumbnails.map((t: { youtube_id: string }) => t.youtube_id)).toEqual(["old1", "old2"]);
+    expect(readFileSync(first.thumbnails[0].image)).toHaveLength(3);
+    expect(images[0]).toBe("https://i.ytimg.com/vi/old1/hqdefault.jpg");
+    expect(await ideas.declare_traits({ traits: { thumb_subject: "lights", topic: "london travel" } })).toMatchObject({ isError: true });
+    expect(await ideas.declare_traits({ traits: { thumb_subject: "lights", topic: "london travel" }, youtube_id: "old1" })).not.toHaveProperty("isError");
+    const next = JSON.parse((await ideas.past_thumbnails({})).content[0].text);
+    expect(next.thumbnails.map((t: { youtube_id: string }) => t.youtube_id)).toEqual(["old2"]);
+    expect(images).toHaveLength(2); // old2 was already on disk
+  });
+
+  it("gives every chat the growth brief, and keeps past thumbnails out of the edit chat", async () => {
+    const edit = insightToolHandlers(editConversation("vlog"), deps());
+    expect((await edit.growth_brief()).content[0].text).toMatch(/No channel analytics yet/);
+    expect(studioToolIds(editConversation("vlog"))).toContain("mcp__studio__growth_brief");
+    expect(studioToolIds(editConversation("vlog"))).not.toContain("mcp__studio__past_thumbnails");
+    expect(studioToolIds(conversation("vlog", "youtube"))).toContain("mcp__studio__past_thumbnails");
+    expect(studioToolIds(editConversation("_ideas"))).toEqual(expect.arrayContaining(["mcp__studio__past_thumbnails", "mcp__studio__declare_traits"]));
+  });
+});
+
+describe("growth", () => {
+  it("compares each video's first week with the channel's previous videos of the same kind", () => {
+    const rows = [1, 2, 3, 4, 5].map((n) => ({ id: `v${n}`, short: false, publishedAt: `2026-0${n}-01`, views7: [100, 200, 300, 600, 50][n - 1] }));
+    const rel = relativeToPeers([...rows, { id: "s1", short: true, publishedAt: "2026-06-01", views7: 9000 }]);
+    expect(rel.has("v3")).toBe(false); // only two earlier videos
+    expect(rel.get("v4")).toBe(3); // 600 vs the median of 100, 200, 300
+    expect(rel.get("v5")).toBe(0.2); // 50 vs 250
+    expect(rel.has("s1")).toBe(false); // shorts are compared with shorts
+  });
+
+  it("pools ratio metrics instead of taking a median of mostly zeros", () => {
+    const rs = [rec("a", {}, { subsPer1k: 0 }, true), rec("b", {}, { subsPer1k: 0 }, true), rec("c", {}, { subsPer1k: 10 }, true)];
+    rs[0].weights = { subsPer1k: 1000 }; rs[1].weights = { subsPer1k: 1000 }; rs[2].weights = { subsPer1k: 2000 };
+    expect(summarise(rs, "subsPer1k")).toBe(5);
+    expect(summarise([rec("x", {}, { hookHold: 0.2 }), rec("y", {}, { hookHold: 0.9 }), rec("z", {}, { hookHold: 0.5 })], "hookHold")).toBe(0.5);
+  });
+
+  it("reads how a description is built", () => {
+    expect(descriptionTraits("Route\n0:00 Start\n2:10 Covent Garden\n10:45 Oxford St\nhttps://maps.example #london #christmas")).toEqual({
+      desc_chapters: "yes", desc_length: "under 200 chars", desc_hashtags: "1-3", desc_links: "yes" });
+    expect(descriptionTraits(null)).toEqual({});
+    expect(editTraits({ text_items: 5 })).toEqual({ on_screen_text: "4+ items" });
+  });
+
+  it("names what the breakouts share, and keeps anecdotes as tests", () => {
+    const vid = (id: string, rel: number, traits: Record<string, string>) => rec(id, traits, { relViews7: rel });
+    const records = [
+      vid("b1", 3, { desc_chapters: "yes", title_year: "yes" }), vid("b2", 2.5, { desc_chapters: "yes", title_year: "no" }),
+      vid("b3", 2.1, { desc_chapters: "yes", title_year: "no" }), vid("n1", 1, { desc_chapters: "no", title_year: "no" }),
+      vid("n2", 0.8, { desc_chapters: "no", title_year: "yes" }), vid("n3", 0.5, { desc_chapters: "no", title_year: "no" }),
+    ];
+    const [videos, shorts] = growthBrief(records, computeInsights(records));
+    expect(videos.breakouts.map((b) => b.youtubeId)).toEqual(["b1", "b2", "b3"]);
+    expect(sharedTraits(breakoutsOf(records), records)).toEqual([{ trait: "desc_chapters", value: "yes", breakoutShare: 1, channelShare: 0.5 }]);
+    expect(videos.findings).toEqual([]);
+    expect(videos.toTest[0].trait).toBe("desc_chapters");
+    expect(shorts.videos).toBe(0);
+    expect(briefLines([videos, shorts]).join("\n")).toMatch(/What the breakouts share: desc chapters: yes \(100% of breakouts vs 50% overall\)[\s\S]*Shorts: none/);
   });
 });

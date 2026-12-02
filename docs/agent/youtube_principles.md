@@ -1,7 +1,7 @@
 # What works on YouTube: principles with sources
 
-Use this with the channel's own numbers (`channel_insights`, `video_report`) and what works in the niche
-(`niche_research`). When they disagree, the channel's numbers win once they are more than anecdotal;
+Use this with the channel's own numbers (`growth_brief` first, then `channel_insights`, `video_report`) and
+what works in the niche (`niche_research`). The goal of every choice is channel growth. When they disagree, the channel's numbers win once they are more than anecdotal;
 until then, these principles are the default. Two kinds of point below, kept apart on purpose:
 **YouTube says** (YouTube's own Help Center or blog, linked) and **common practice** (widely repeated by
 creators and tools, not confirmed by YouTube: treat as a hypothesis to test).
@@ -41,11 +41,45 @@ creators and tools, not confirmed by YouTube: treat as a hypothesis to test).
 - **Common practice:** on long videos, many channels see 60–70% still watching at 30 s as strong; use the
   channel's own `hook_hold` baseline instead of a fixed number.
 
+## Growth: from a view to a returning viewer
+- **YouTube says:** the recommendation system has two goals: help each viewer find videos they want to
+  watch, and maximise long-term viewer satisfaction. It follows the audience: what viewers watch and enjoy.
+  Prioritise consistent quality over a high upload frequency, and don't overthink the publish time.
+  ([YouTube's recommendation system](https://support.google.com/youtube/answer/16533387))
+  → Judge a video by whether it beat the channel's usual (`relViews7`) and how much of its audience YouTube
+  chose to recommend it to (`discovery`), not by raw views or by the day it went out.
+- **YouTube says:** viewers are subscribed to dozens of channels and don't return for every upload; what
+  matters is how viewers respond after a video is published (an unlisted video made public later isn't
+  penalised). ([Performance FAQ](https://support.google.com/youtube/answer/141805))
+- **YouTube says:** returning viewers grow with consistent hosts and with series that keep viewers coming
+  back; to grow regular viewers, upload consistent content on similar topics or in a familiar format. To
+  attract new viewers, experiment with content that appeals to a wider audience.
+  ([Returning & new viewers](https://support.google.com/youtube/answer/10246996),
+  [New, casual & regular viewers tips](https://support.google.com/youtube/answer/13615784))
+  → Tag each video with a `topic` (the same label every time) so the studio can see which topics and
+  series bring subscribers; propose series of the channel's breakout topics.
+- **YouTube says:** a Short can carry one related-video link, shown below the channel handle, to any of the
+  channel's videos, Shorts or live streams, set in YouTube Studio after upload.
+  ([Add a related video to your Shorts](https://support.google.com/youtube/answer/14075157))
+  YouTube's own guide calls it the most effective way to turn Shorts views into long-form views, because
+  Shorts-only viewers may never click a long video on their own.
+  ([Related videos traffic guide](https://blog.youtube/creator-and-artist-stories/youtube-related-videos-traffic-guide/))
+  → Every Short cut from a long video gets that video as its related video; reward the click by opening the
+  long video on what the Short promised, with no long preamble.
+- **YouTube says:** end screens go in the last 5–20 seconds, can promote videos, playlists and subscribing,
+  and should feature relevant elements with a call to action for each.
+  ([Add end screens](https://support.google.com/youtube/answer/6388789))
+  → Leave a clean 20-second ending on long videos for an end screen (next video in the series or a
+  playlist, plus subscribe); the "End screen element click rate" card shows whether it works.
+- **Channel numbers:** subscribers gained per 1,000 views is the studio's measure of turning viewers into
+  subscribers. Shorts usually gain far fewer per view than long videos; compare Shorts only with Shorts.
+
 ## How to use this
-1. Before proposing, read `channel_insights` (and `video_report` for the related video).
+1. Before proposing, read `growth_brief` (then `channel_insights`, and `video_report` for the related video).
 2. For a new angle or format, run `niche_research` on the topic: learn the pattern (angle, title shape,
    thumbnail idea, length) from outliers; never copy titles, thumbnails or footage.
 3. In your proposal, name the finding or principle behind each choice and its confidence
    ("anecdotal: 2 vs 2 videos"; "YouTube says").
 4. Record what can't be read from files with `declare_traits` (the thumbnail's subject and text; where
-   a short's music comes from), so the next comparison has the data.
+   a short's music comes from; the video's `topic`), so the next comparison has the data. Past videos'
+   thumbnails can be described with `past_thumbnails` (YouTube chat or the Ideas space).

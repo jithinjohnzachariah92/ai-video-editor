@@ -11,18 +11,39 @@
  */
 import { TRAIT_GROUPS, type Traits } from "@/lib/traits";
 
-export type Metric = "ctr" | "viewedPct" | "hookHold" | "views7";
+export type Metric = "relViews7" | "subsPer1k" | "discovery" | "ctr" | "hookHold" | "viewedPct" | "views7";
 
-export const METRICS: Record<Metric, { label: string; traits: readonly string[]; format: (v: number) => string }> = {
-  ctr: { label: "impressions CTR", traits: TRAIT_GROUPS.packaging, format: (v) => `${(v * 100).toFixed(1)}%` },
-  viewedPct: { label: "average % viewed", traits: TRAIT_GROUPS.edit, format: (v) => `${v.toFixed(0)}%` },
-  hookHold: { label: "viewers still watching after the hook", traits: TRAIT_GROUPS.edit, format: (v) => `${Math.round(v * 100)}%` },
-  views7: { label: "views in the first 7 days", traits: [...TRAIT_GROUPS.packaging, ...TRAIT_GROUPS.edit], format: (v) => `${Math.round(v)}` },
+/**
+ * The metrics, growth first. Raw first-week views (views7) are kept as a baseline but never compared
+ * across videos: a channel's audience changes over the years, so a choice would be confused with when the
+ * video came out. relViews7 compares each video with the channel's usual at the time instead.
+ */
+export const METRICS: Record<Metric, { label: string; traits: readonly string[]; format: (v: number) => string; compare: boolean; pooled?: boolean }> = {
+  relViews7: { label: "first-week views relative to the channel's usual then", traits: [...TRAIT_GROUPS.packaging, ...TRAIT_GROUPS.edit, ...TRAIT_GROUPS.content],
+    format: (v) => `${v.toFixed(1)}×`, compare: true },
+  subsPer1k: { label: "subscriber gain per 1,000 views", traits: [...TRAIT_GROUPS.packaging, ...TRAIT_GROUPS.edit, ...TRAIT_GROUPS.content],
+    format: (v) => v.toFixed(1), compare: true, pooled: true },
+  discovery: { label: "share of views from YouTube recommending it", traits: [...TRAIT_GROUPS.packaging, ...TRAIT_GROUPS.edit, ...TRAIT_GROUPS.content],
+    format: (v) => `${Math.round(v * 100)}%`, compare: true, pooled: true },
+  ctr: { label: "impressions CTR", traits: TRAIT_GROUPS.packaging, format: (v) => `${(v * 100).toFixed(1)}%`, compare: true },
+  hookHold: { label: "viewers still watching after the hook", traits: TRAIT_GROUPS.edit, format: (v) => `${Math.round(v * 100)}%`, compare: true },
+  viewedPct: { label: "average % viewed", traits: TRAIT_GROUPS.edit, format: (v) => `${v.toFixed(0)}%`, compare: true },
+  views7: { label: "views in the first 7 days", traits: [], format: (v) => `${Math.round(v)}`, compare: false },
 };
+
+/** Growth outcomes come first when findings are ranked. */
+export const METRIC_ORDER: Metric[] = ["relViews7", "subsPer1k", "discovery", "ctr", "hookHold", "viewedPct", "views7"];
 
 export interface VideoRecord {
   youtubeId: string;
   title: string;
+  publishedAt?: string | null;
+  /**
+   * What a pooled metric is a share of (views for subsPer1k and discovery). Pooled metrics are summarised as
+   * a weighted mean (= total subscribers / total views), not a median: most single Shorts gain 0 subscribers,
+   * so a median would read 0 for every group and hide real differences.
+   */
+  weights?: Partial<Record<Metric, number>>;
   short: boolean;
   project: string | null;
   traits: Traits;
@@ -58,11 +79,20 @@ export const confidenceFor = (smallerGroup: number): Confidence =>
 
 const pretty = (trait: string, value: string) => `${trait.replace(/_/g, " ")}: ${value}`;
 
+/** A group's typical value: the weighted mean for pooled metrics, the median otherwise. */
+export const summarise = (rs: VideoRecord[], metric: Metric): number => {
+  if (!METRICS[metric].pooled) return median(rs.map((r) => r.metrics[metric]!));
+  const w = rs.map((r) => r.weights?.[metric] ?? 1);
+  const total = w.reduce((s, x) => s + x, 0);
+  return total > 0 ? rs.reduce((s, r, i) => s + r.metrics[metric]! * w[i], 0) / total : 0;
+};
+
 export const computeInsights = (records: VideoRecord[]): Insight[] => {
   const out: Insight[] = [];
   for (const kind of ["videos", "shorts"] as const) {
     const pool = records.filter((r) => r.short === (kind === "shorts"));
     for (const [metric, spec] of Object.entries(METRICS) as [Metric, (typeof METRICS)[Metric]][]) {
+      if (!spec.compare) continue;
       const measured = pool.filter((r) => r.metrics[metric] !== null);
       if (measured.length < 2) continue;
       for (const trait of spec.traits) {
@@ -73,7 +103,7 @@ export const computeInsights = (records: VideoRecord[]): Insight[] => {
         }
         if (groups.size < 2) continue;
         const ranked = [...groups.entries()]
-          .map(([value, rs]) => ({ value, rs, median: median(rs.map((r) => r.metrics[metric]!)) }))
+          .map(([value, rs]) => ({ value, rs, median: summarise(rs, metric) }))
           .sort((a, b) => b.median - a.median);
         const [best, worst] = [ranked[0], ranked[ranked.length - 1]];
         if (worst.median <= 0 && best.median <= 0) continue;
@@ -93,14 +123,14 @@ export const computeInsights = (records: VideoRecord[]): Insight[] => {
     }
   }
   const rank: Record<Confidence, number> = { consistent: 0, emerging: 1, anecdotal: 2 };
-  return out.sort((a, b) => rank[a.confidence] - rank[b.confidence] || b.lift - a.lift);
+  return out.sort((a, b) => rank[a.confidence] - rank[b.confidence] || METRIC_ORDER.indexOf(a.metric) - METRIC_ORDER.indexOf(b.metric) || b.lift - a.lift);
 };
 
 /** The channel's usual value for each metric and kind (the bar a new video is compared with). */
 export const baselines = (records: VideoRecord[]) => Object.fromEntries((["videos", "shorts"] as const).map((kind) => {
   const pool = records.filter((r) => r.short === (kind === "shorts"));
-  return [kind, Object.fromEntries((Object.keys(METRICS) as Metric[]).map((m) => {
-    const values = pool.map((r) => r.metrics[m]).filter((v): v is number => v !== null);
-    return [m, values.length ? { median: median(values), n: values.length } : null];
+  return [kind, Object.fromEntries(METRIC_ORDER.map((m) => {
+    const measured = pool.filter((r) => r.metrics[m] !== null);
+    return [m, measured.length ? { typical: summarise(measured, m), n: measured.length } : null];
   }))];
-})) as Record<"videos" | "shorts", Record<Metric, { median: number; n: number } | null>>;
+})) as Record<"videos" | "shorts", Record<Metric, { typical: number; n: number } | null>>;

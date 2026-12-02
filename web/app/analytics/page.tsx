@@ -6,13 +6,63 @@ import { SyncButton } from "@/components/SyncButton";
 import { ago, compact, hours, percent, shortDate } from "@/lib/format";
 import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
 import { analyticsService } from "@/server/analytics/analyticsService";
-import { channelIntelligence } from "@/server/analytics/intelligence";
+import { BREAKOUT, type KindBrief } from "@/lib/growth";
+import { METRICS, type Metric } from "@/lib/insights";
+import { channelGrowthBrief, channelIntelligence } from "@/server/analytics/intelligence";
 import { topSearchTerm } from "@/server/analytics/store";
 import { channelOverview } from "@/server/analytics/views";
 import { getDb } from "@/server/db/client";
 import { connectionStatus } from "@/server/youtube/youtubeService";
 
 export const dynamic = "force-dynamic";
+
+const pretty = (trait: string, value: string) => `${trait.replace(/^(thumb|desc|title)_/, "$1 ").replace(/_/g, " ")}: ${value}`;
+
+/** One kind's growth brief: its usual, its breakouts and what they share, and the findings tied to growth. */
+const BriefColumn = ({ b }: { b: KindBrief }) => (
+  <div className="brief-column">
+    <h3>{b.kind === "shorts" ? "Shorts" : "Videos"} <span className="muted small">{b.videos}</span></h3>
+    {b.videos === 0 ? <p className="muted small">None on the channel yet.</p> : (
+      <>
+        <ul className="brief-typical small">
+          {(Object.entries(b.typical) as [Metric, number][]).map(([m, v]) => (
+            <li key={m}><span className="muted">Usual {METRICS[m].label}</span> {METRICS[m].format(v)}</li>
+          ))}
+        </ul>
+        <h4>Breakouts <span className="muted small">first week {BREAKOUT}× the usual or more</span></h4>
+        {b.breakouts.length === 0 ? <p className="muted small">None yet.</p> : (
+          <ol className="brief-breakouts small">
+            {b.breakouts.map((x) => (
+              <li key={x.youtubeId}><Link href={`/analytics/${x.youtubeId}`}>{x.title}</Link> <span className="muted">{x.relViews7.toFixed(1)}×</span></li>
+            ))}
+          </ol>
+        )}
+        {b.shared.length > 0 && (
+          <>
+            <h4>What they share</h4>
+            <ul className="small">
+              {b.shared.slice(0, 6).map((t) => (
+                <li key={`${t.trait}-${t.value}`}>{pretty(t.trait, t.value)} <span className="muted">{Math.round(t.breakoutShare * 100)}% of breakouts, {Math.round(t.channelShare * 100)}% overall</span></li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h4>Growth findings</h4>
+        {b.findings.length === 0 ? <p className="muted small">Nothing beyond anecdotes yet.</p> : (
+          <ul className="insight-list">
+            {b.findings.map((i) => <li key={`${i.metric}-${i.trait}`}><span className={`badge confidence-${i.confidence}`}>{i.confidence}</span> {i.statement}</li>)}
+          </ul>
+        )}
+        {b.toTest.length > 0 && (
+          <details className="small">
+            <summary>Worth testing ({b.toTest.length})</summary>
+            <ul className="insight-list">{b.toTest.map((i) => <li key={`${i.metric}-${i.trait}`}>{i.statement}</li>)}</ul>
+          </details>
+        )}
+      </>
+    )}
+  </div>
+);
 
 const clock = (s: number | null) => (s === null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 
@@ -23,6 +73,7 @@ const AnalyticsPage = async ({ searchParams }: { searchParams: Promise<{ kind?: 
   const overview = channelOverview(getDb());
   const last = status.lastSync;
   const { insights, records } = channelIntelligence(getDb());
+  const growth = channelGrowthBrief(getDb());
   const videos = overview.videos.filter((v) => kind === "all" || (kind === "shorts") === v.short);
 
   return (
@@ -62,8 +113,19 @@ const AnalyticsPage = async ({ searchParams }: { searchParams: Promise<{ kind?: 
         <p className="muted small">Impressions and CTR come from YouTube&apos;s daily reports, which start arriving about a day after the first sync and cover the 30 days before it.</p>
       )}
 
+      {growth.records > 0 && (
+        <section className="card growth-brief">
+          <h2>Growth brief</h2>
+          <p className="muted small">
+            Every chat reads this before proposing an idea, an edit, music, text, a thumbnail, title or description. Videos are judged
+            against the channel&apos;s usual when they came out, on subscribers per 1,000 views and on how much YouTube recommended them.
+          </p>
+          <div className="brief-grid">{growth.brief.map((b) => <BriefColumn key={b.kind} b={b} />)}</div>
+        </section>
+      )}
+
       <section className="card insights">
-        <h2>What your numbers say</h2>
+        <h2>All findings</h2>
         {insights.length === 0 ? (
           <p className="muted small">
             {records.length < 4
@@ -72,7 +134,7 @@ const AnalyticsPage = async ({ searchParams }: { searchParams: Promise<{ kind?: 
           </p>
         ) : (
           <ul className="insight-list">
-            {insights.slice(0, 8).map((i) => (
+            {insights.slice(0, 12).map((i) => (
               <li key={`${i.kind}-${i.metric}-${i.trait}`}>
                 <span className={`badge confidence-${i.confidence}`}>{i.confidence}</span> {i.statement}
               </li>

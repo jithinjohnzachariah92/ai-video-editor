@@ -6,9 +6,12 @@
  */
 import { createHash } from "node:crypto";
 
+import { desc, like } from "drizzle-orm";
+
 import { ANALYTICS_GOOGLE, durationSeconds, type AnalyticsEndpoints } from "@/server/analytics/analyticsApi";
 import { getState, setState } from "@/server/analytics/store";
 import type { StudioDb } from "@/server/db/client";
+import { syncState } from "@/server/db/schema";
 import type { FetchFn } from "@/server/youtube/googleAuth";
 import { guarded, toError } from "@/server/youtube/youtubeApi";
 
@@ -111,3 +114,11 @@ export const nicheResearch = async (db: StudioDb, q: NicheQuery, deps: { token: 
   setState(db, key, result);
   return result;
 };
+
+/** The most recent niche searches still in the cache, without spending any quota: for the growth brief. */
+export const recentNiche = (db: StudioDb, limit = 3, now = new Date()): NicheResult[] =>
+  db.select({ value: syncState.value }).from(syncState).where(like(syncState.key, "niche:%"))
+    .orderBy(desc(syncState.updatedAt)).limit(limit * 3).all()
+    .map((r) => r.value as NicheResult)
+    .filter((r) => r && Array.isArray(r.outliers) && r.outliers.length && now.getTime() - Date.parse(r.at) < 7 * CACHE_MS)
+    .slice(0, limit);

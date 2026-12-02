@@ -37,13 +37,19 @@ const ideasContext = (): string => [
   "summarise them, and wait. Don't create projects or render here; the creator starts an idea from its card.",
   `Media workspace: ${mediaHome()}`,
   ...intelligenceContext("video ideas"),
+  "You can also describe the channel's past thumbnails (past_thumbnails, then Read the images and declare_traits with",
+  "youtube_id), and tag past videos with a topic, so the growth findings cover the whole channel.",
   playbookContext(),
 ].join("\n");
 
 const intelligenceContext = (what: string): string[] => [
-  `Before proposing ${what}, read what the data says: channel_insights (the channel's own numbers), video_report`,
+  "The goal of every choice is channel growth: videos that beat the channel's usual, turn viewers into subscribers",
+  "and get recommended by YouTube (not raw views, which change with the channel's age).",
+  `Before proposing ${what}, call growth_brief first (what the channel's breakouts share, the growth findings, recent`,
+  "niche outliers), then dig in as needed: channel_insights (every video's numbers and traits), video_report",
   "(a video's retention drops by shot, its hook, CTR, search terms) and, for new angles, niche_research (what beats",
-  "its channel's size on YouTube now). Also follow docs/agent/youtube_principles.md (YouTube's own guidance, sourced).",
+  "its channel's size on YouTube now). Also follow docs/agent/youtube_principles.md (YouTube's own guidance, sourced),",
+  "including its growth section: Shorts linked to a long video (related video), end screens, series and playlists.",
   "Say which finding or principle each choice follows, with its confidence; an anecdotal finding is a hint to test,",
   "not a rule, and when the data and the playbook disagree, say so and let the creator choose.",
 ];
@@ -77,8 +83,10 @@ const youtubeContext = (project: string): string => [
   "the creator to use the project chat. The creator reviews, edits and approves the package next to this chat",
   "and uploads it (always private); you never upload.",
   ...intelligenceContext("thumbnails, a title or a description"),
-  "When you save the package, pass the chosen thumbnail's traits (thumb_subject, thumb_text, thumb_faces, thumb_style),",
-  "so the studio learns which thumbnails get clicked.",
+  "When you save the package, pass the chosen thumbnail's traits (thumb_subject, thumb_text, thumb_faces, thumb_style)",
+  "and a topic (a short reusable label, the same wording as earlier videos on that topic), so the studio learns what grows the channel.",
+  "Most past videos' thumbnails aren't described yet: when the creator has a moment, use past_thumbnails, Read the images",
+  "and record what each shows with declare_traits (youtube_id), so the thumbnail findings cover the whole channel.",
   playbookContext(),
 ].join("\n");
 

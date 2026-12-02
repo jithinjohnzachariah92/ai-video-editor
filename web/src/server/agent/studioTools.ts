@@ -9,31 +9,35 @@ import { createSdkMcpServer, tool, type McpSdkServerConfigWithInstance } from "@
 import { z } from "zod";
 
 import { METRICS, type Metric } from "@/lib/insights";
-import { DECLARED_TRAITS, type Traits } from "@/lib/traits";
+import { DECLARED_TRAITS, FREE_TRAITS, type Traits } from "@/lib/traits";
 import type { Conversation } from "@/server/agent/conversations";
 import { youtubePackagingTools, YOUTUBE_TOOL_NAMES } from "@/server/agent/youtubeTools";
-import { channelIntelligence, saveProjectTraits, saveVideoTraits } from "@/server/analytics/intelligence";
+import { channelGrowthBrief, channelIntelligence, saveProjectTraits, saveVideoTraits } from "@/server/analytics/intelligence";
+import { fetchPastThumbnails } from "@/server/analytics/thumbnails";
 import { musicChart, saveSoundPlan, type MusicChart, type SoundPlan } from "@/server/analytics/music";
 import { nicheResearch, type NicheQuery, type NicheResult } from "@/server/analytics/niche";
 import { videoRow, videosOfProject } from "@/server/analytics/store";
 import { TRAFFIC_LABELS, videoAnalytics } from "@/server/analytics/views";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { SPACES } from "@/server/workspace/projectNames";
-import { accessToken } from "@/server/youtube/googleAuth";
+import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
 
 export const STUDIO_SERVER = "studio";
-export const INSIGHT_TOOL_NAMES = ["channel_insights", "video_report", "niche_research", "declare_traits", "trending_music", "save_sound_plan"] as const;
+export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails", "trending_music", "save_sound_plan"] as const;
 export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
 
 /** The pre-approved studio tools of a conversation, as the SDK names them. */
 export const studioToolIds = (c: Conversation): string[] => toolNames(c).map(toolId);
 
-/** The Ideas space has no project of its own: it reads the intelligence but declares nothing. */
-const PROJECT_ONLY = new Set(["declare_traits", "save_sound_plan"]);
+/** The Ideas space has no project of its own: it can only declare traits on past channel videos. */
+const PROJECT_ONLY = new Set(["save_sound_plan"]);
 /** The sound plan is part of the edit (the project chat); the YouTube chat packages what was made. */
 const EDIT_ONLY = new Set(["save_sound_plan"]);
+/** Describing past thumbnails is channel-wide work: the YouTube chat and the Ideas space, not an edit. */
+const describesPast = (c: Conversation) => c.scope === "youtube" || SPACES.has(c.owner);
 const toolNames = (c: Conversation): string[] => [
-  ...INSIGHT_TOOL_NAMES.filter((n) => !(SPACES.has(c.owner) && PROJECT_ONLY.has(n)) && !(c.scope !== "edit" && EDIT_ONLY.has(n))),
+  ...INSIGHT_TOOL_NAMES.filter((n) => !(SPACES.has(c.owner) && PROJECT_ONLY.has(n)) && !(c.scope !== "edit" && EDIT_ONLY.has(n))
+    && !(n === "past_thumbnails" && !describesPast(c))),
   ...(c.scope === "youtube" ? YOUTUBE_TOOL_NAMES : []),
 ];
 
@@ -44,28 +48,57 @@ const round = (v: number | null | undefined, digits = 3) => (v == null ? null : 
 
 export interface InsightToolDeps {
   getDb: () => StudioDb;
+  fetchFn: FetchFn;
+  thumbnailDir?: string;
   search: (db: StudioDb, q: NicheQuery) => Promise<NicheResult>;
   chart: (db: StudioDb, region: string) => Promise<MusicChart>;
 }
 
 const defaultDeps: InsightToolDeps = {
   getDb,
+  fetchFn: fetch,
   search: (db, q) => nicheResearch(db, q, { token: () => accessToken(), fetchFn: fetch }),
   chart: (db, region) => musicChart(db, region, { token: () => accessToken(), fetchFn: fetch }),
 };
 
 /** The intelligence tools' handlers for one conversation, separate from the SDK wiring so they can be tested. */
 export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = defaultDeps) => ({
+  growth_brief: async () => {
+    const { records, lines, niche } = channelGrowthBrief(deps.getDb());
+    if (!records) return text("No channel analytics yet: the creator connects YouTube (with analytics) and the studio syncs. Work from docs/agent/youtube_principles.md.");
+    return text({
+      note: "The goal is channel growth: videos that beat the channel's usual, turn viewers into subscribers, and get recommended by YouTube. " +
+        "Use this with docs/agent/youtube_principles.md for every choice: the idea, the edit, music, on-screen text, thumbnail, title and description. " +
+        "Say which finding or principle a proposal rests on. Anecdotal findings are tests to run deliberately, not rules. Correlation, not proof.",
+      brief: lines,
+      niche_outliers: niche.map((n) => ({ query: n.query.query, kind: n.query.kind, searched_at: n.at.slice(0, 10),
+        top: n.outliers.slice(0, 5).map((o) => ({ title: o.title, channel: o.channel, outlier_score: round(o.outlierScore, 2), url: o.url })) })),
+    });
+  },
+
+  past_thumbnails: async ({ youtube_ids, limit }: { youtube_ids?: string[]; limit?: number }) => {
+    const { thumbnails, remaining } = await fetchPastThumbnails(deps.getDb(), { fetchFn: deps.fetchFn, dir: deps.thumbnailDir, ids: youtube_ids, limit });
+    if (!thumbnails.length) return text("Every public video's thumbnail is already described (or the channel has none synced).");
+    return text({
+      note: "Read each image, then record what it shows with declare_traits (youtube_id + thumb_subject, thumb_text, thumb_faces, thumb_style). " +
+        "Describe only what you see. Ask the creator only when you can't tell.",
+      thumbnails: thumbnails.map((t) => ({ youtube_id: t.youtubeId, title: t.title, short: t.short, views: t.views, image: t.path, problem: t.problem })),
+      remaining,
+    });
+  },
+
   channel_insights: async ({ kind }: { kind?: "shorts" | "videos" }) => {
     const { records, insights, baselines } = channelIntelligence(deps.getDb());
     if (!records.length) return text("No channel analytics yet: the creator connects YouTube (with analytics) and the studio syncs. Fall back on docs/agent/youtube_principles.md.");
     const kinds = kind ? [kind] : (["videos", "shorts"] as const);
     return text({
-      note: "Computed from the channel's own numbers. Confidence: anecdotal (<5 videos a side) = a hint to test, not a rule; emerging (5-14); consistent (15+). Correlation, not proof.",
+      note: "Computed from the channel's own numbers. Growth comes first: first_week_vs_usual (1.0 = the channel's usual at the time), subscribers per 1,000 views, and the share of views YouTube recommended. Raw first-week views are a baseline only (the audience changed over the years). Confidence: anecdotal (<5 videos a side) = a hint to test, not a rule; emerging (5-14); consistent (15+). Correlation, not proof.",
       baselines: Object.fromEntries(kinds.map((k) => [k, Object.fromEntries((Object.keys(METRICS) as Metric[]).map((m) => [METRICS[m].label, baselines[k][m]]))])),
       insights: insights.filter((i) => kinds.includes(i.kind)).slice(0, 15).map((i) => ({ statement: i.statement, confidence: i.confidence, metric: i.metric, trait: i.trait })),
       videos: records.filter((r) => kinds.includes(r.short ? "shorts" : "videos")).map((r) => ({
         youtube_id: r.youtubeId, title: r.title, project: r.project,
+        published: r.publishedAt?.slice(0, 10) ?? null,
+        first_week_vs_usual: round(r.metrics.relViews7, 2), subs_per_1k_views: round(r.metrics.subsPer1k, 1), recommended_share: round(r.metrics.discovery),
         ctr: round(r.metrics.ctr), avg_pct_viewed: round(r.metrics.viewedPct, 1), hook_hold: round(r.metrics.hookHold), views_first_7_days: r.metrics.views7,
         traits: r.traits,
       })),
@@ -131,19 +164,21 @@ export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = def
 
   declare_traits: async ({ traits, youtube_id }: { traits: Traits; youtube_id?: string }) => {
     if (youtube_id) {
-      if (c.scope !== "youtube") return text("Declare traits on other channel videos from the YouTube chat.", true);
+      if (!describesPast(c)) return text("Declare traits on other channel videos from the YouTube chat or the Ideas space.", true);
       const db = deps.getDb();
       if (!videoRow(db, youtube_id)) return text(`${youtube_id} isn't a synced video of this channel.`, true);
       const problems = saveVideoTraits(db, youtube_id, traits);
       return problems.length ? text(`Not saved:\n- ${problems.join("\n- ")}`, true) : text(`Saved traits on ${youtube_id}.`);
     }
+    if (SPACES.has(c.owner)) return text("The Ideas space has no video of its own: pass the youtube_id of the channel video these traits describe.", true);
     const problems = saveProjectTraits(c.owner, traits);
     return problems.length ? text(`Not saved:\n- ${problems.join("\n- ")}`, true) : text(`Saved traits for ${c.owner}.`);
   },
 });
 
 const traitShape = z.record(z.string(), z.string())
-  .describe(`Allowed: ${Object.entries(DECLARED_TRAITS).map(([k, v]) => `${k} (${v.join(" | ")})`).join("; ")}`);
+  .describe(`Allowed: ${Object.entries(DECLARED_TRAITS).map(([k, v]) => `${k} (${v.join(" | ")})`).join("; ")}; ` +
+    `${FREE_TRAITS.join(", ")} (a short reusable lowercase label, e.g. "london travel", the same wording for every video on that topic)`);
 
 /** The studio tools server for one turn of one conversation. */
 export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstance => {
@@ -154,6 +189,10 @@ export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstanc
     version: "1.0.0",
     alwaysLoad: true,
     tools: [
+      tool("growth_brief", "Read first. The channel's growth brief: what its breakout videos share, the findings tied to growth (beating the usual, subscribers per 1,000 views, recommended share), recent niche outliers.",
+        {}, () => h.growth_brief()),
+      tool("past_thumbnails", "Download past channel thumbnails that haven't been described yet (12 at a time, most viewed first) so you can Read them and record what they show with declare_traits.",
+        { youtube_ids: z.array(z.string()).optional(), limit: z.number().optional() }, (args) => h.past_thumbnails(args)),
       tool("channel_insights", "What the channel's own numbers say: baselines, findings by trait with confidence, and every video's results and traits. Read before proposing a storyboard, a short, music or a package.",
         { kind: z.enum(["shorts", "videos"]).optional() }, (args) => h.channel_insights(args)),
       tool("video_report", "One channel video's numbers against its edit: retention drops placed on shots and chapters, the hook's result, CTR, traffic, search terms. Defaults to this project's video.",

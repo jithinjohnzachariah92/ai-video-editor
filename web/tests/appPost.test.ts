@@ -47,7 +47,7 @@ describe("trending sounds for shorts", () => {
   it("validates and saves a sound plan, recording where the short's music comes from", async () => {
     expect(soundPlanProblems({ ...plan, bpm: 300, url: "http://x" })).toEqual(["bpm must be a number between 40 and 220", "url must be an https link"]);
     expect(saveSoundPlan("bond", { ...plan, section: "" })).toEqual(["say which part of the song to use (section)"]);
-    const h = insightToolHandlers(editConversation("bond"), { getDb: () => db, search: async () => { throw new Error("x"); }, chart: async () => { throw new Error("offline"); } });
+    const h = insightToolHandlers(editConversation("bond"), { getDb: () => db, fetchFn: fetch, search: async () => { throw new Error("x"); }, chart: async () => { throw new Error("offline"); } });
     const saved = await h.save_sound_plan(plan);
     expect(saved.content[0].text).toContain("bin/ave tempo bond --bpm 104 --beats 2");
     expect(readSoundPlan("bond")).toMatchObject({ title: "Song", bpm: 104 });

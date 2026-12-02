@@ -10,9 +10,11 @@ export type Traits = Record<string, string>;
 
 /** Which traits say something about which metric (packaging decides clicks; the edit decides watching). */
 export const TRAIT_GROUPS = {
-  packaging: ["title_length", "title_number", "title_year", "title_question", "title_separator", "title_caps",
+  packaging: ["title_length", "title_number", "title_year", "title_question", "title_separator", "title_caps", "title_hashtags",
     "thumb_subject", "thumb_text", "thumb_faces", "thumb_style"],
-  edit: ["length", "hook_text", "pace", "music", "music_source", "captions", "transition", "maps"],
+  edit: ["length", "hook_text", "pace", "music", "music_source", "captions", "transition", "maps", "on_screen_text"],
+  /** What the video is about and how it's described (description shape, topic, series). */
+  content: ["topic", "desc_chapters", "desc_length", "desc_hashtags", "desc_links"],
 } as const;
 
 /** The values a declared trait may take (the agent's tools validate against these). */
@@ -24,12 +26,25 @@ export const DECLARED_TRAITS: Record<string, readonly string[]> = {
   music_source: ["original audio", "studio-composed", "licensed library", "trending sound (app)"],
 };
 
+/** Declared traits that take a short free-form value (lowercase words), e.g. topic: "london travel". */
+export const FREE_TRAITS = ["topic"] as const;
+
 export const validDeclared = (traits: Traits): string[] =>
-  Object.entries(traits).flatMap(([k, v]) =>
-    !DECLARED_TRAITS[k] ? [`${k} isn't a trait (use ${Object.keys(DECLARED_TRAITS).join(", ")})`]
-      : DECLARED_TRAITS[k].includes(v) ? [] : [`${k} must be one of: ${DECLARED_TRAITS[k].join(", ")}`]);
+  Object.entries(traits).flatMap(([k, v]) => {
+    if ((FREE_TRAITS as readonly string[]).includes(k)) {
+      return /^[a-z0-9][a-z0-9 &'-]{1,29}$/.test(v) ? [] : [`${k} must be 2-30 lowercase letters, digits or spaces (a reusable label like "london travel")`];
+    }
+    if (!DECLARED_TRAITS[k]) return [`${k} isn't a trait (use ${[...Object.keys(DECLARED_TRAITS), ...FREE_TRAITS].join(", ")})`];
+    return DECLARED_TRAITS[k].includes(v) ? [] : [`${k} must be one of: ${DECLARED_TRAITS[k].join(", ")}`];
+  });
 
 const yesNo = (b: boolean) => (b ? "yes" : "no");
+
+const hashtagCount = (text: string) => (text.match(/(^|\s)#[\p{L}\p{N}_]+/gu) ?? []).length;
+const hashtagBucket = (text: string) => {
+  const n = hashtagCount(text);
+  return n === 0 ? "none" : n <= 3 ? "1-3" : "4+";
+};
 
 export const titleTraits = (title: string): Traits => {
   const letters = title.replace(/[^A-Za-z]/g, "");
@@ -41,6 +56,7 @@ export const titleTraits = (title: string): Traits => {
     title_question: yesNo(title.includes("?")),
     title_separator: yesNo(/[:|–—]| - /.test(title)),
     title_caps: yesNo(letters.length > 0 && capsWords >= 1),
+    title_hashtags: hashtagBucket(title),
   };
 };
 
@@ -48,6 +64,18 @@ export const lengthTrait = (seconds: number | null, short: boolean): string | nu
   if (seconds === null) return null;
   if (short) return seconds < 20 ? "under 20 s" : seconds <= 40 ? "20-40 s" : seconds <= 60 ? "40-60 s" : "over 60 s";
   return seconds < 300 ? "under 5 min" : seconds <= 600 ? "5-10 min" : seconds <= 1200 ? "10-20 min" : "over 20 min";
+};
+
+/** How the YouTube description is built: chapters, length, hashtags, links. */
+export const descriptionTraits = (description: string | null | undefined): Traits => {
+  if (description === null || description === undefined) return {};
+  const timestamps = description.split(/\r?\n/).filter((line) => /^\s*(\d{1,2}:)?\d{1,2}:\d{2}\b/.test(line)).length;
+  return {
+    desc_chapters: yesNo(timestamps >= 3),
+    desc_length: description.length < 200 ? "under 200 chars" : description.length <= 1000 ? "200-1000 chars" : "over 1000 chars",
+    desc_hashtags: hashtagBucket(description),
+    desc_links: yesNo(/https?:\/\//.test(description)),
+  };
 };
 
 /** Traits from a render manifest's `techniques` (ave/render: hook text, shot pace, music, captions...). */
@@ -60,11 +88,12 @@ export const editTraits = (t: Record<string, unknown> | null | undefined): Trait
   if (typeof t.captions === "string") out.captions = t.captions;
   if (typeof t.transition === "string") out.transition = t.transition;
   if (typeof t.map_shots === "number") out.maps = yesNo(t.map_shots > 0);
+  if (typeof t.text_items === "number") out.on_screen_text = t.text_items === 0 ? "none" : t.text_items <= 3 ? "1-3 items" : "4+ items";
   return out;
 };
 
-export const videoTraits = (v: { title: string; durationSeconds: number | null; short: boolean },
+export const videoTraits = (v: { title: string; durationSeconds: number | null; short: boolean; description?: string | null },
   techniques?: Record<string, unknown> | null, declared: Traits = {}): Traits => {
   const length = lengthTrait(v.durationSeconds, v.short);
-  return { ...titleTraits(v.title), ...(length ? { length } : {}), ...editTraits(techniques), ...declared };
+  return { ...titleTraits(v.title), ...(length ? { length } : {}), ...descriptionTraits(v.description), ...editTraits(techniques), ...declared };
 };
