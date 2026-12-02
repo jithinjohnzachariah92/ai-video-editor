@@ -263,24 +263,6 @@ export const syncState = sqliteTable("sync_state", {
   updatedAt: text("updated_at").notNull(),
 });
 
-export const experiments = sqliteTable("experiments", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  hypothesis: text("hypothesis").notNull(),
-  techniqueKey: text("technique_key"),
-  metric: text("metric").notNull(),
-  minVideos: integer("min_videos").notNull().default(3),
-  status: text("status", { enum: ["proposed", "running", "kept", "rejected"] }).notNull().default("proposed"),
-  sources: text("sources", { mode: "json" }),
-  result: text("result"),
-  createdAt: createdAt(),
-});
-
-export const experimentVideos = sqliteTable("experiment_videos", {
-  experimentId: integer("experiment_id").notNull().references(() => experiments.id, { onDelete: "cascade" }),
-  videoId: integer("video_id").notNull().references(() => videos.id, { onDelete: "cascade" }),
-  arm: text("arm", { enum: ["test", "control"] }).notNull().default("test"),
-}, (t) => [primaryKey({ columns: [t.experimentId, t.videoId] })]);
-
 export const insights = sqliteTable("insights", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   statement: text("statement").notNull(),
@@ -306,3 +288,26 @@ export const approvals = sqliteTable("approvals", {
   createdAt: createdAt(),
   decidedAt: text("decided_at"),
 }, (t) => [index("approvals_project_gate").on(t.projectId, t.gate)]);
+
+
+/**
+ * Experiments: a trait value applied on purpose to the next `target` videos of one kind, judged on one growth
+ * metric against the channel's usual before the test (src/lib/experiments.ts). Started only after the
+ * creator approves it in the chat that proposed it. `result` is re-evaluated each sync and frozen once concluded.
+ */
+export const experiments = sqliteTable("experiments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  kind: text("kind").notNull(),
+  trait: text("trait").notNull(),
+  value: text("value").notNull(),
+  metric: text("metric").notNull(),
+  target: integer("target").notNull(),
+  hypothesis: text("hypothesis").notNull(),
+  basis: text("basis").notNull(),
+  proposedIn: text("proposed_in").notNull(),
+  status: text("status").notNull(),
+  startedAt: text("started_at").notNull(),
+  endedAt: text("ended_at"),
+  stopReason: text("stop_reason"),
+  result: text("result", { mode: "json" }),
+});

@@ -48,7 +48,9 @@ erDiagram
   until they settle), `yt_reach_daily` (thumbnail impressions and CTR from the Reporting API's daily
   `channel_reach_basic_a1` reports; `yt_reports_read` notes each report read), `yt_retention`,
   `yt_traffic`, `yt_search_terms` (latest reading per video), `yt_video_traits` (declared traits of videos
-  the studio didn't make) and `sync_state` (reporting job id, last sync result, caches, daily search budget).
+  the studio didn't make), `experiments` (one row per test: trait value, kind, metric, target, hypothesis,
+  basis, status running/concluded/stopped, result frozen once concluded; test videos are found by their
+  traits, not stored) and `sync_state` (reporting job id, last sync result, caches, daily search budget).
 - Declared traits of a studio project are in `projects/<name>/youtube_traits.json`; a short's chosen
   trending sound is `projects/<name>/sound_plan.json`; its version without music is `export/<name>.app.mp4`
   (manifest in `_working/<name>/app/`, purpose `app`). Only manifests with purpose `final` describe a video.

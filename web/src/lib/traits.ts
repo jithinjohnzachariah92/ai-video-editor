@@ -26,6 +26,24 @@ export const DECLARED_TRAITS: Record<string, readonly string[]> = {
   music_source: ["original audio", "studio-composed", "licensed library", "trending sound (app)"],
 };
 
+const YES_NO = ["yes", "no"] as const;
+/**
+ * The values each computed trait can take (the buckets the functions below produce), so an experiment can test
+ * a value the channel hasn't used yet. captions and transition are open-ended (whatever the manifest names).
+ */
+export const COMPUTED_VALUES: Record<string, readonly string[]> = {
+  title_length: ["under 40 chars", "40-60 chars", "over 60 chars"],
+  title_number: YES_NO, title_year: YES_NO, title_question: YES_NO, title_separator: YES_NO, title_caps: YES_NO,
+  title_hashtags: ["none", "1-3", "4+"],
+  length: ["under 20 s", "20-40 s", "40-60 s", "over 60 s", "under 5 min", "5-10 min", "10-20 min", "over 20 min"],
+  desc_chapters: YES_NO, desc_links: YES_NO,
+  desc_length: ["under 200 chars", "200-1000 chars", "over 1000 chars"],
+  desc_hashtags: ["none", "1-3", "4+"],
+  hook_text: YES_NO, music: YES_NO, maps: YES_NO,
+  pace: ["fast (under 3 s a shot)", "steady (3-6 s)", "slow (over 6 s)"],
+  on_screen_text: ["none", "1-3 items", "4+ items"],
+};
+
 /** Declared traits that take a short free-form value (lowercase words), e.g. topic: "london travel". */
 export const FREE_TRAITS = ["topic"] as const;
 

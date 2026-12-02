@@ -47,7 +47,8 @@ describe("conversations", () => {
 describe("the YouTube chat's limits", () => {
   it("has only its studio tools pre-approved and can't edit files or render", () => {
     const yt = scopeProfile(conversation("vlog", "youtube"));
-    expect(yt.allowedTools).toEqual(studioToolIds(conversation("vlog", "youtube")));
+    expect(yt.allowedTools).toEqual(studioToolIds(conversation("vlog", "youtube")).filter((t) => t !== "mcp__studio__start_experiment"));
+    expect(studioToolIds(conversation("vlog", "youtube"))).toContain("mcp__studio__start_experiment"); // offered, but asks first
     expect(yt.allowedTools).toEqual(expect.arrayContaining(["mcp__studio__save_package", "mcp__studio__channel_insights"]));
     expect(yt.allowedTools.some((t) => t.startsWith("Bash"))).toBe(false);
     expect(yt.disallowedTools).toEqual(expect.arrayContaining(["Write", "Edit", "Bash(bin/ave render *)"]));

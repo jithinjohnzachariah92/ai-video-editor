@@ -10,9 +10,11 @@ import { z } from "zod";
 
 import { METRICS, type Metric } from "@/lib/insights";
 import { DECLARED_TRAITS, FREE_TRAITS, type Traits } from "@/lib/traits";
-import type { Conversation } from "@/server/agent/conversations";
+import { conversationKey, type Conversation } from "@/server/agent/conversations";
 import { youtubePackagingTools, YOUTUBE_TOOL_NAMES } from "@/server/agent/youtubeTools";
 import { channelGrowthBrief, channelIntelligence, saveProjectTraits, saveVideoTraits } from "@/server/analytics/intelligence";
+import { DEFAULT_TARGET, evaluateExperiment, EXPERIMENT_METRICS, experimentLine, MAX_TARGET, MIN_TARGET } from "@/lib/experiments";
+import { proposalProblems, startExperiment, stopExperiment, type ExperimentProposal } from "@/server/analytics/experiments";
 import { fetchPastThumbnails } from "@/server/analytics/thumbnails";
 import { musicChart, saveSoundPlan, type MusicChart, type SoundPlan } from "@/server/analytics/music";
 import { nicheResearch, type NicheQuery, type NicheResult } from "@/server/analytics/niche";
@@ -23,11 +25,16 @@ import { SPACES } from "@/server/workspace/projectNames";
 import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
 
 export const STUDIO_SERVER = "studio";
-export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails", "trending_music", "save_sound_plan"] as const;
+export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails",
+  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan"] as const;
+/** Tools the creator approves in the chat each time (Allow / Deny), so they're never pre-approved. */
+export const ASK_FIRST = new Set<string>(["start_experiment"]);
 export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
 
 /** The pre-approved studio tools of a conversation, as the SDK names them. */
 export const studioToolIds = (c: Conversation): string[] => toolNames(c).map(toolId);
+/** The studio tools that run without asking: everything but ASK_FIRST. */
+export const preApprovedStudioToolIds = (c: Conversation): string[] => toolNames(c).filter((n) => !ASK_FIRST.has(n)).map(toolId);
 
 /** The Ideas space has no project of its own: it can only declare traits on past channel videos. */
 const PROJECT_ONLY = new Set(["save_sound_plan"]);
@@ -74,6 +81,21 @@ export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = def
       niche_outliers: niche.map((n) => ({ query: n.query.query, kind: n.query.kind, searched_at: n.at.slice(0, 10),
         top: n.outliers.slice(0, 5).map((o) => ({ title: o.title, channel: o.channel, outlier_score: round(o.outlierScore, 2), url: o.url })) })),
     });
+  },
+
+  start_experiment: async (p: ExperimentProposal) => {
+    const db = deps.getDb();
+    const { records } = channelIntelligence(db);
+    const problems = proposalProblems(db, p, records);
+    if (problems.length) return text(`Not started: ${problems.join("; ")}.`, true);
+    const e = startExperiment(db, p, conversationKey(c));
+    return text({ started: experimentLine({ ...e, result: evaluateExperiment(e, records) }),
+      note: "Apply the treatment to the next videos of this kind, and say so when you do. The studio finds them by their traits after upload and concludes the test by itself." });
+  },
+
+  stop_experiment: async ({ id, reason }: { id: number; reason: string }) => {
+    const e = stopExperiment(deps.getDb(), id, reason);
+    return e ? text(`Stopped experiment #${id}.`) : text(`No running experiment #${id}.`, true);
   },
 
   past_thumbnails: async ({ youtube_ids, limit }: { youtube_ids?: string[]; limit?: number }) => {
@@ -191,6 +213,20 @@ export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstanc
     tools: [
       tool("growth_brief", "Read first. The channel's growth brief: what its breakout videos share, the findings tied to growth (beating the usual, subscribers per 1,000 views, recommended share), recent niche outliers.",
         {}, () => h.growth_brief()),
+      tool("start_experiment",
+        "Propose a test: apply one trait value to the next videos of one kind and judge it on one growth metric against the channel's usual before. " +
+        "The creator approves it in this chat. Use for growth_brief findings marked worth testing. One running test per kind.",
+        {
+          kind: z.enum(["videos", "shorts"]),
+          trait: z.string().describe("A trait the studio tracks, e.g. desc_chapters, title_number, thumb_text, hook_text"),
+          value: z.string().describe("The value to apply, e.g. yes"),
+          metric: z.enum(EXPERIMENT_METRICS).describe("relViews7 (first week vs usual), subsPer1k, discovery (recommended share), ctr (packaging traits only)"),
+          target: z.number().int().optional().describe(`Videos to test on, ${MIN_TARGET}-${MAX_TARGET} (default ${DEFAULT_TARGET})`),
+          hypothesis: z.string().describe("What you expect, in one sentence"),
+          basis: z.string().describe("The finding or principle it rests on, with its evidence"),
+        }, (args) => h.start_experiment(args)),
+      tool("stop_experiment", "Stop a running experiment (the creator asked, or it can't be applied any more).",
+        { id: z.number().int(), reason: z.string() }, (args) => h.stop_experiment(args)),
       tool("past_thumbnails", "Download past channel thumbnails that haven't been described yet (12 at a time, most viewed first) so you can Read them and record what they show with declare_traits.",
         { youtube_ids: z.array(z.string()).optional(), limit: z.number().optional() }, (args) => h.past_thumbnails(args)),
       tool("channel_insights", "What the channel's own numbers say: baselines, findings by trait with confidence, and every video's results and traits. Read before proposing a storyboard, a short, music or a package.",

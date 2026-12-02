@@ -6,6 +6,7 @@ import { SyncButton } from "@/components/SyncButton";
 import { ago, compact, hours, percent, shortDate } from "@/lib/format";
 import { YOUTUBE_ACCOUNT_PATH } from "@/lib/routes";
 import { analyticsService } from "@/server/analytics/analyticsService";
+import type { Experiment } from "@/lib/experiments";
 import { BREAKOUT, type KindBrief } from "@/lib/growth";
 import { METRICS, type Metric } from "@/lib/insights";
 import { channelGrowthBrief, channelIntelligence } from "@/server/analytics/intelligence";
@@ -64,6 +65,38 @@ const BriefColumn = ({ b }: { b: KindBrief }) => (
   </div>
 );
 
+const STATUS_BADGE: Record<string, string> = { helped: "confidence-consistent", hurt: "confidence-anecdotal", "no clear difference": "" };
+
+/** One experiment: what's tested, on what, and where it stands. */
+const ExperimentRow = ({ e }: { e: Experiment }) => {
+  const m = METRICS[e.metric];
+  const r = e.result;
+  const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : m.format(v));
+  return (
+    <li className="experiment">
+      <div>
+        <strong>{pretty(e.trait, e.value)}</strong> on {e.kind === "shorts" ? "Shorts" : "videos"}
+        <span className="muted small"> · #{e.id} · since {e.startedAt.slice(0, 10)} · judged on {m.label}</span>
+      </div>
+      <div className="small">{e.hypothesis} <span className="muted">Basis: {e.basis}</span></div>
+      {e.status === "stopped" && <div className="small muted">Stopped: {e.stopReason}</div>}
+      {e.status === "running" && (
+        <div className="small">
+          <progress max={e.target} value={r?.treated.videos.length ?? 0} /> {r?.treated.videos.length ?? 0} of {e.target} published with it,{" "}
+          {r?.treated.measured ?? 0} measured <span className="muted">(first-week numbers need 7 days; subscribers 28)</span>
+        </div>
+      )}
+      {e.status === "concluded" && r && (
+        <div className="small">
+          <span className={`badge ${STATUS_BADGE[r.verdict ?? ""] ?? ""}`}>{r.verdict}</span>{" "}
+          {fmt(r.treated.typical)} with it vs {fmt(r.before.typical)} before ({r.treated.n} vs {r.before.n} videos, {r.confidence})
+          {r.alongside.n > 0 && <span className="muted"> · without it during the test: {fmt(r.alongside.typical)} ({r.alongside.n})</span>}
+        </div>
+      )}
+    </li>
+  );
+};
+
 const clock = (s: number | null) => (s === null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 
 /** The channel's numbers, synced from YouTube: the last 28 days, and every video. */
@@ -121,6 +154,19 @@ const AnalyticsPage = async ({ searchParams }: { searchParams: Promise<{ kind?: 
             against the channel&apos;s usual when they came out, on subscribers per 1,000 views and on how much YouTube recommended them.
           </p>
           <div className="brief-grid">{growth.brief.map((b) => <BriefColumn key={b.kind} b={b} />)}</div>
+        </section>
+      )}
+
+      {growth.records > 0 && (
+        <section className="card experiments-card">
+          <h2>Experiments</h2>
+          <p className="muted small">
+            A finding worth testing, applied on purpose to the next few videos of one kind and judged against the channel&apos;s usual
+            before. Ask any chat to test a finding; you approve it there. One test per kind at a time.
+          </p>
+          {growth.experiments.length === 0 ? <p className="muted small">No experiments yet.</p> : (
+            <ul className="experiment-list">{growth.experiments.map((e) => <ExperimentRow key={e.id} e={e} />)}</ul>
+          )}
         </section>
       )}
 

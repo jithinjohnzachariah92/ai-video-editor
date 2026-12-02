@@ -11,7 +11,7 @@ import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 
 import type { Conversation } from "@/server/agent/conversations";
 import { playbookContext } from "@/server/agent/playbook";
-import { STUDIO_SERVER, studioToolIds, studioToolServer } from "@/server/agent/studioTools";
+import { preApprovedStudioToolIds, STUDIO_SERVER, studioToolServer } from "@/server/agent/studioTools";
 import { mediaHome } from "@/server/workspace/paths";
 import { IDEAS_SPACE } from "@/server/workspace/projectNames";
 
@@ -50,6 +50,9 @@ const intelligenceContext = (what: string): string[] => [
   "(a video's retention drops by shot, its hook, CTR, search terms) and, for new angles, niche_research (what beats",
   "its channel's size on YouTube now). Also follow docs/agent/youtube_principles.md (YouTube's own guidance, sourced),",
   "including its growth section: Shorts linked to a long video (related video), end screens, series and playlists.",
+  "If growth_brief lists a running experiment for this kind of video, apply its treatment unless the creator says",
+  "otherwise, and say so. To test a finding marked worth testing, propose it with start_experiment (the creator",
+  "approves it in this chat); never call an untested finding a rule.",
   "Say which finding or principle each choice follows, with its confidence; an anecdotal finding is a hint to test,",
   "not a rule, and when the data and the playbook disagree, say so and let the creator choose.",
 ];
@@ -110,6 +113,6 @@ export interface ScopeProfile {
 export const scopeProfile = (c: Conversation): ScopeProfile => {
   const studio = { mcpServers: { [STUDIO_SERVER]: studioToolServer(c) } };
   return c.scope === "youtube"
-    ? { allowedTools: studioToolIds(c), disallowedTools: YOUTUBE_DENIED, ...studio, context: studioContext(c) }
-    : { allowedTools: [...PRE_APPROVED_COMMANDS, ...studioToolIds(c)], disallowedTools: [], ...studio, context: studioContext(c) };
+    ? { allowedTools: preApprovedStudioToolIds(c), disallowedTools: YOUTUBE_DENIED, ...studio, context: studioContext(c) }
+    : { allowedTools: [...PRE_APPROVED_COMMANDS, ...preApprovedStudioToolIds(c)], disallowedTools: [], ...studio, context: studioContext(c) };
 };

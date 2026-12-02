@@ -12,6 +12,8 @@ with your studio tools; YouTube's own guidance is in `docs/agent/youtube_princip
 | `niche_research` | recent videos on a topic that beat their channel's size (limited daily budget, cached a day) |
 | `trending_music` | YouTube's chart of popular music in a region (a starting point for a short's sound) |
 | `declare_traits` | record what can't be read from files: the thumbnail's subject and text, the music's source, the topic |
+| `start_experiment` | propose a test of a finding marked worth testing (the creator approves it in the chat); one per kind |
+| `stop_experiment` | stop a running test (the creator asked, or it can't be applied any more) |
 | `past_thumbnails` | download past thumbnails nobody has described yet, to Read and describe (YouTube chat, Ideas space) |
 
 ## What counts as growth
@@ -35,6 +37,15 @@ Retention (`hook_hold`, average % viewed) explains *why*; the growth measures sa
    side) is a hint to test, not a rule. Correlation, not proof. If the data disagrees with the playbook,
    say so and let the user choose.
 4. Suggest next videos or shorts the footage can support, ranked by what the data says works.
+
+## Experiments
+A finding marked "worth testing" becomes knowledge only by testing it on purpose. Propose it with
+`start_experiment`: one trait value (e.g. `desc_chapters: yes`), one kind (videos or Shorts), one growth metric,
+3-10 videos, a hypothesis and the finding it rests on. The creator approves it in the chat. While it runs,
+`growth_brief` lists it: apply the treatment to every new video of that kind unless the creator says otherwise,
+and say so. The studio finds the test videos by their traits after upload (declared traits need `declare_traits`
+or `save_package`), compares them with the 10 videos of that kind before the test, and concludes once enough are
+measured: helped, hurt, or no clear difference, with its confidence. A few videos is a lead, not proof.
 
 Never invent numbers: if a tool says there's no data yet, say so and fall back on the principles.
 In a terminal session (no studio tools), ask the user for the numbers or to open the studio's Analytics page.

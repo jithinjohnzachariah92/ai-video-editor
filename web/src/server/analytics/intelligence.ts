@@ -20,6 +20,8 @@ import { briefLines, growthBrief } from "@/lib/growth";
 import { baselines, computeInsights, median, type Metric, type VideoRecord } from "@/lib/insights";
 import { stillWatchingAt } from "@/lib/retention";
 import { validDeclared, videoTraits, type Traits } from "@/lib/traits";
+import { experimentLine } from "@/lib/experiments";
+import { refreshExperiments } from "@/server/analytics/experiments";
 import { recentNiche } from "@/server/analytics/niche";
 import { channelVideoRows, retentionOf, trafficOf, videoTotals } from "@/server/analytics/store";
 import { isShort, uploadedManifest } from "@/server/analytics/views";
@@ -154,5 +156,9 @@ export const channelIntelligence = (db: StudioDb) => {
 export const channelGrowthBrief = (db: StudioDb) => {
   const { records, insights } = channelIntelligence(db);
   const brief = growthBrief(records, insights);
-  return { records: records.length, brief, lines: briefLines(brief), niche: recentNiche(db) };
+  const experiments = refreshExperiments(db, records);
+  return {
+    records: records.length, brief, niche: recentNiche(db), experiments,
+    lines: [...briefLines(brief), ...experiments.filter((e) => e.status !== "stopped").slice(0, 6).map(experimentLine)],
+  };
 };
