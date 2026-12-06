@@ -16,6 +16,8 @@ import { getDb } from "@/server/db/client";
 import { approvedRunId } from "@/server/publishing/publishApproval";
 import { stageOf, uploadedRunOf } from "@/server/workspace/projectStages";
 import { StorageActions } from "@/components/StorageActions";
+import { UsageCard } from "@/components/UsageCard";
+import { currentPlanWindow, videoUsage } from "@/server/agent/usageReport";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { readConversation } from "@/server/agent/conversationLog";
 import { toMediaUrl } from "@/server/media/mediaFiles";
@@ -195,6 +197,8 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
               </table>
             )}
           </div>
+          <UsageCard usage={videoUsage(getDb(), [name, ...shorts.map((s) => s.name)])} shortCount={shorts.length}
+            window={currentPlanWindow(getDb())} />
           <div className="card">
             <h2>Storage</h2>
             <p className="muted small">Working files: {formatBytes(project.workingBytes)} (safe to clear; re-rendering rebuilds them)</p>
