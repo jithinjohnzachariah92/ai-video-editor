@@ -19,6 +19,7 @@ import { publish } from "@/server/agent/eventBus";
 import { createActivityTracker } from "@/server/agent/agentActivity";
 import { latestSessionId, recordSession } from "@/server/agent/sessionStore";
 import { finishTurn, setTurnSession, startTurn } from "@/server/agent/turnStore";
+import { emptyObservation, parseLimitError, planWindowFrom, sessionTotalsOf, type TurnUsageObservation } from "@/server/agent/turnUsage";
 import { logger } from "@/server/logging/logger";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { mediaHome, repoRoot } from "@/server/workspace/paths";
@@ -121,13 +122,36 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     };
   };
 
+  /** Notes what a message says about plan usage (running totals, plan-window readings, a refusal). */
+  const observeUsage = (usage: TurnUsageObservation, message: SDKMessage) => {
+    if (message.type === "result") {
+      usage.sessionTotals = sessionTotalsOf(message.modelUsage) ?? usage.sessionTotals;
+    } else if (message.type === "rate_limit_event") {
+      const reading = planWindowFrom(message.rate_limit_info);
+      usage.planWindow = reading;
+      if (reading.status === "rejected") {
+        usage.limitHit = true;
+        usage.limitResetsAt = reading.resetsAt ?? usage.limitResetsAt;
+      }
+    }
+  };
+
+  /** A refusal by the plan's usage limit, from the error text (also covers runs without a rate-limit event). */
+  const noteLimitError = (usage: TurnUsageObservation, message: string | undefined) => {
+    const limit = message ? parseLimitError(message) : null;
+    if (!limit) return;
+    usage.limitHit = true;
+    usage.limitResetsAt = limit.resetsAt ?? usage.limitResetsAt;
+  };
+
   /** One SDK query; resolves with how the turn ended. Throws on SDK/process errors (see retry above). */
-  const runQuery = async (c: Conversation, prompt: string, controller: AbortController, turnId: number):
+  const runQuery = async (c: Conversation, prompt: string, controller: AbortController, turnId: number, usage: TurnUsageObservation):
     Promise<{ status: "done" | "failed"; error?: string }> => {
     const db = deps.getDb();
     const resume = latestSessionId(db, c);
     let outcome: { status: "done" | "failed"; error?: string } = { status: "done" };
     for await (const message of deps.queryFn({ prompt, options: optionsFor(c, controller, resume) })) {
+      observeUsage(usage, message);
       if (message.type === "system" && message.subtype === "init") {
         if (!isSubscriptionCredential(message.apiKeySource)) {
           emit(c, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
@@ -160,12 +184,13 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     publish(key, { at: now(), kind: "status", busy: true });
     const db = deps.getDb();
     const turnId = startTurn(db, c, text, opts.source ?? "user");
+    const usage = emptyObservation(); // shared by retries: the session's totals keep counting across them
     let ending: { status: "done" | "failed" | "stopped"; error?: string } = { status: "done" };
     try {
       let prompt = text;
       for (let attempt = 0; ; attempt += 1) {
         try {
-          ending = await runQuery(c, prompt, controller, turnId);
+          ending = await runQuery(c, prompt, controller, turnId, usage);
           break;
         } catch (error) {
           const message = (error as Error).message ?? String(error);
@@ -189,7 +214,8 @@ export const createAgentRunner = (deps: RunnerDeps) => {
         ending = { status: "failed", error: message };
       }
     } finally {
-      finishTurn(db, turnId, ending.status, ending.error);
+      noteLimitError(usage, ending.error);
+      finishTurn(db, turnId, ending.status, ending.error, usage);
       activity.clear(key);
       active.delete(key);
       publish(key, { at: now(), kind: "status", busy: false });

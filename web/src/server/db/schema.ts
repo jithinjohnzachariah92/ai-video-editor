@@ -60,6 +60,22 @@ export const agentTurns = sqliteTable("agent_turns", {
   error: text("error"),
   startedAt: text("started_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   endedAt: text("ended_at"),
+  // Plan usage of this turn (agent/turnUsage.ts). Null on turns recorded before usage was measured.
+  inputTokens: integer("input_tokens"),
+  outputTokens: integer("output_tokens"),
+  cacheReadTokens: integer("cache_read_tokens"),
+  cacheWriteTokens: integer("cache_write_tokens"),
+  /** The SDK's API-list-price estimate for this turn: a proxy for plan usage, not a bill. */
+  costUsd: real("cost_usd"),
+  /** The session's running totals after this turn (JSON SessionTotals); the next turn's usage is the difference. */
+  sessionTotals: text("session_totals", { mode: "json" }),
+  /** The turn was stopped by the plan's usage limit; limitResetsAt says when it lifts. */
+  limitHit: integer("limit_hit", { mode: "boolean" }).notNull().default(false),
+  limitResetsAt: text("limit_resets_at"),
+  /** The latest plan-window reading the SDK reported during the turn (percent used, window, reset time). */
+  planWindowPercent: real("plan_window_percent"),
+  planWindow: text("plan_window"),
+  planWindowResetsAt: text("plan_window_resets_at"),
 }, (t) => [index("agent_turns_project_idx").on(t.projectId)]);
 
 /**

@@ -12,6 +12,7 @@ import { subscribe } from "@/server/agent/eventBus";
 import { openDatabase } from "@/server/db/client";
 import { latestSessionId } from "@/server/agent/sessionStore";
 import { editConversation, type Conversation } from "@/server/agent/conversations";
+import { agentTurns } from "@/server/db/schema";
 
 const init = (source = "oauth", session = "sess-1") =>
   ({ type: "system", subtype: "init", session_id: session, model: "claude-opus-5-5", apiKeySource: source }) as unknown as SDKMessage;
@@ -142,5 +143,50 @@ describe("agent runner", () => {
     expect(r.isBusy(chat)).toBe(false);
     expect(readConversation(chat).at(-1)).toMatchObject({ kind: "turn_done", ok: false, error: "Stopped." });
     release?.();
+  });
+
+  const resultWithUsage = (input: number, output: number, cost: number) =>
+    ({
+      type: "result", subtype: "success", is_error: false, duration_ms: 1000, num_turns: 1, result: "ok",
+      modelUsage: { "claude-opus-5-5": { inputTokens: input, outputTokens: output, cacheReadInputTokens: input * 10, cacheCreationInputTokens: 5, webSearchRequests: 0, costUSD: cost, contextWindow: 200000 } },
+    }) as unknown as SDKMessage;
+  const turnRows = () => db.select().from(agentTurns).all();
+
+  it("records each turn's own usage although the SDK reports the resumed session's running total", async () => {
+    let n = 0;
+    const r = runner(async function* () {
+      n += 1;
+      yield init("oauth", "sess-u");
+      yield n === 1 ? resultWithUsage(100, 40, 1) : resultWithUsage(250, 70, 1.75); // cumulative
+    });
+    await r.sendMessage(chat, "first");
+    await r.sendMessage(chat, "second");
+    const [first, second] = turnRows();
+    expect(first).toMatchObject({ inputTokens: 100, outputTokens: 40, cacheReadTokens: 1000, cacheWriteTokens: 5, costUsd: 1, limitHit: false });
+    expect(second).toMatchObject({ inputTokens: 150, outputTokens: 30, cacheReadTokens: 1500, cacheWriteTokens: 0, costUsd: 0.75 });
+  });
+
+  it("marks a turn the plan limit stopped, with when it resets", async () => {
+    const r = runner(async function* () {
+      yield init();
+      throw new Error("Claude Code returned an error result: You've hit your 5-hour limit · resets 7:20pm (Europe/London)");
+    });
+    await r.sendMessage(chat, "make a reel");
+    const [row] = turnRows();
+    expect(row.status).toBe("failed");
+    expect(row.limitHit).toBe(true);
+    expect(row.limitResetsAt).toMatch(/T19:20:00.000Z$|T18:20:00.000Z$/); // GMT or BST, depending on the test date
+  });
+
+  it("keeps the latest plan-window reading, and a rejected one counts as a limit stop", async () => {
+    const r = runner(async function* () {
+      yield init();
+      yield { type: "rate_limit_event", session_id: "sess-1", uuid: "u1", rate_limit_info: { status: "allowed_warning", rateLimitType: "five_hour", utilization: 0.81, resetsAt: 1796584800 } } as unknown as SDKMessage;
+      yield { type: "rate_limit_event", session_id: "sess-1", uuid: "u2", rate_limit_info: { status: "rejected", rateLimitType: "five_hour", utilization: 1, resetsAt: 1796584800 } } as unknown as SDKMessage;
+      yield result();
+    });
+    await r.sendMessage(chat, "render it");
+    const [row] = turnRows();
+    expect(row).toMatchObject({ planWindow: "five_hour", planWindowPercent: 100, planWindowResetsAt: "2026-12-06T19:20:00.000Z", limitHit: true, limitResetsAt: "2026-12-06T19:20:00.000Z" });
   });
 });
