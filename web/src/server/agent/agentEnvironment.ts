@@ -60,6 +60,9 @@ const intelligenceContext = (what: string): string[] => [
 const editContext = (project: string): string => [
   `You are running inside the Creator Studio web app for the project "${project}" (the project chat).`,
   `The project's storyboard is projects/${project}/storyboard.json in the media workspace (${mediaHome()}).`,
+  `Read and change it with bin/ave storyboard ${project} show|set|move|remove|insert, and look at footage or renders`,
+  `with bin/ave frames (e.g. bin/ave frames ${project} --shots 4,7): both are pre-approved, so the creator isn't`,
+  "asked to approve each step. Avoid improvised Python or ffmpeg for these (docs/agent/toolkit_commands.md).",
   "The creator reads your messages in a browser and approves tool use there; keep updates short and say",
   "clearly when you are waiting for approval (style sheet, storyboard) before rendering.",
   `Render with: bin/ave render ${project}`,

@@ -12,6 +12,7 @@ Package layout (one responsibility per module):
   disk_space            free-space check before renders
   playbook              the creator's playbook (how they like videos made), in the media workspace
   project_meta          a project's identity (project.json), apart from its storyboard
+  storyboard_edits      checked edits to a storyboard (select shots, set fields, move/remove/insert, check)
   video/                HDR tone-mapping, colour grade, framing to 4K, thumbnails
   audio/                decoding, loudness, speech detection, speech replacement
   text/                 ASS subtitle format, on-screen titles, captions, Whisper

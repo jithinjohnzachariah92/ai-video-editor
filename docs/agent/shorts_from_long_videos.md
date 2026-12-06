@@ -15,8 +15,9 @@ for the vertical frame and text is laid out for it.
 4. Review each storyboard before rendering:
    - **Hook** (shot 1 title/subtitle): short, specific, readable in 1.5 s. Rewrite the generated one.
    - **Vertical framing**: the source is usually landscape, so each scene shows a 9:16 strip. Set
-     `crop_x` per scene so the subject (lights, shop front, people) is in the strip; check with the
-     contact sheet in the scan or the frame check after rendering.
+     `crop_x` per scene so the subject (lights, shop front, people) is in the strip: look with
+     `bin/ave frames <short> --shots all` (the kept strip is marked, keyframed moves included), then
+     `bin/ave storyboard <short> set <shot> crop_x=0.35`, and look again at just that shot.
    - Keep `places` and `legs` as written (the link to the long video is in project.json, not here).
 5. Render (`bin/ave render <short>`), check, and report all shorts together with their lengths.
 
