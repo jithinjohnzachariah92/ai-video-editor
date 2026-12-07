@@ -14,6 +14,7 @@ import { createRenderSupervisor, resumeRenderDetached, startRenderSupervisor } f
 import { logger } from "@/server/logging/logger";
 import { analyticsService } from "@/server/analytics/analyticsService";
 import { uploader } from "@/server/youtube/youtubeService";
+import { runSafely, runToolkit } from "@/server/workspace/toolkit";
 
 const store = globalThis as typeof globalThis & {
   __studioServices?: boolean;
@@ -52,6 +53,10 @@ export const startStudioServices = (): void => {
   } catch (error) {
     logger.error("studio", "couldn't resume YouTube uploads", error);
   }
+  // a playbook to follow and learn into from the first video (never overwrites the creator's files)
+  void runSafely(runToolkit, ["playbook", "init"]).then((r) => {
+    if (r.code !== 0) logger.error("studio", `couldn't create the playbook: ${r.stderr.trim() || r.stdout.trim()}`);
+  });
   analyticsService().start();
   logger.info("studio", "started: render supervisor and analytics sync running");
 };

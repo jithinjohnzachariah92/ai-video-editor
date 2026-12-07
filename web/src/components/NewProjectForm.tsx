@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+
+import { projectSlug } from "@/lib/projectSlug";
 import { useState, type FormEvent } from "react";
 
 const postJson = async (url: string, body: unknown) => {
@@ -25,7 +27,7 @@ export const NewProjectForm = () => {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const project = name.trim();
+    const project = projectSlug(name.trim());
     setBusy(true);
     setError(null);
     try {
@@ -42,9 +44,9 @@ export const NewProjectForm = () => {
     <form className="new-project" onSubmit={submit}>
       <div className="new-project-row">
         <label className="field">
-          <span className="field-label">Project name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="bond_street_reel" />
-          <span className="field-hint">Letters, digits, - or _ (no spaces)</span>
+          <span className="field-label">Video name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Bond Street reel" />
+          <span className="field-hint">{name.trim() ? `Saved as ${projectSlug(name.trim())}` : "Any name; spaces are fine"}</span>
         </label>
         <label className="field">
           <span className="field-label">Format</span>

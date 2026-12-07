@@ -146,7 +146,7 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
               </>
             ) : project.hasLegacyExport
               ? <p className="muted">This video was rendered before render records existed. Ask the agent to re-render it to review and approve it here.</p>
-              : <p className="muted">No final render yet. Test renders appear below; the final one goes to export/.</p>}
+              : <p className="muted">No final render yet. Test renders appear below; the final render shows here when it's done.</p>}
             {project.lastRender && (
               <>
                 {stage.notes.includes("edited_since_render") && <p className="muted small">The storyboard changed after this render: render again to approve.</p>}
