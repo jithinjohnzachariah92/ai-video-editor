@@ -18,6 +18,7 @@ import { proposalProblems, startExperiment, stopExperiment, type ExperimentPropo
 import { fetchPastThumbnails } from "@/server/analytics/thumbnails";
 import { musicChart, saveSoundPlan, type MusicChart, type SoundPlan } from "@/server/analytics/music";
 import { nicheResearch, type NicheQuery, type NicheResult } from "@/server/analytics/niche";
+import { packageEdits, reviewPackageEdit, type EditedField } from "@/server/analytics/packageEdits";
 import { videoRow, videosOfProject } from "@/server/analytics/store";
 import { TRAFFIC_LABELS, videoAnalytics } from "@/server/analytics/views";
 import { getDb, type StudioDb } from "@/server/db/client";
@@ -26,7 +27,7 @@ import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
 
 export const STUDIO_SERVER = "studio";
 export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails",
-  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan"] as const;
+  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan", "creator_edits", "review_creator_edit"] as const;
 /** Tools the creator approves in the chat each time (Allow / Deny), so they're never pre-approved. */
 export const ASK_FIRST = new Set<string>(["start_experiment"]);
 export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
@@ -184,6 +185,33 @@ export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = def
       `then bin/ave render ${c.owner} --for-app (no music, for the YouTube app). The creator posts it from the YouTube page.`);
   },
 
+  creator_edits: async ({ include_reviewed }: { include_reviewed?: boolean }) => {
+    const edits = packageEdits(deps.getDb(), { unreviewedOnly: !include_reviewed });
+    if (!edits.length) {
+      return text(include_reviewed
+        ? "The creator hasn't changed any approved title or description on YouTube (as of the last analytics sync)."
+        : "No new changes: every title or description the creator changed on YouTube has been reviewed (include_reviewed: true lists them).");
+    }
+    return text({
+      note: "After approving these packages the creator changed them in YouTube Studio: the clearest signal of how they want " +
+        "titles and descriptions written. Compare approved with posted and name what they did (shorter, a curiosity angle instead of " +
+        "a list of places, a keyword such as ASMR, fewer hashtags...). When a change repeats across videos, or the creator says it's " +
+        "how they always want it, propose ONE playbook line with its evidence (docs/agent/creator_playbook.md). After the creator " +
+        "answers, record it with review_creator_edit (learned, or one_off for a change specific to that video) so it isn't raised again. " +
+        "Use what you learn in the next package you write.",
+      edits: edits.map((e) => ({
+        youtube_id: e.youtubeId, project: e.project, field: e.field, uploaded: e.uploadedAt?.slice(0, 10) ?? null,
+        ...(e.field === "title" ? { approved: e.approved, posted: e.posted } : { removed_lines: e.removedLines, added_lines: e.addedLines }),
+        ...(e.review ? { reviewed: e.review.outcome } : {}),
+      })),
+    });
+  },
+
+  review_creator_edit: async ({ youtube_id, field, outcome, note }: { youtube_id: string; field: EditedField; outcome: "learned" | "one_off"; note?: string }) =>
+    reviewPackageEdit(deps.getDb(), youtube_id, field, outcome, note)
+      ? text(`Recorded: the ${field} change on ${youtube_id} is ${outcome === "learned" ? "covered by the playbook" : "a one-off"}.`)
+      : text(`No changed ${field} on ${youtube_id}: call creator_edits for the current list.`, true),
+
   declare_traits: async ({ traits, youtube_id }: { traits: Traits; youtube_id?: string }) => {
     if (youtube_id) {
       if (!describesPast(c)) return text("Declare traits on other channel videos from the YouTube chat or the Ideas space.", true);
@@ -238,6 +266,12 @@ export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstanc
         (args) => h.niche_research(args)),
       tool("declare_traits", "Record choices that can't be read from files (what the thumbnail shows, where the music comes from) so the studio can learn what works. Without youtube_id: this project.",
         { traits: traitShape, youtube_id: z.string().optional() }, (args) => h.declare_traits(args)),
+      tool("creator_edits", "Titles and descriptions the creator changed on YouTube after approving the package (approved vs posted). Read before writing a title or description, and to learn lasting preferences for the playbook.",
+        { include_reviewed: z.boolean().optional().describe("also list changes already reviewed (default: only new ones)") },
+        (args) => h.creator_edits(args)),
+      tool("review_creator_edit", "Record the creator's answer to one change from creator_edits: learned (a playbook rule now covers it) or one_off (specific to that video), so it isn't raised again.",
+        { youtube_id: z.string(), field: z.enum(["title", "description"]), outcome: z.enum(["learned", "one_off"]), note: z.string().optional().describe("e.g. the playbook line it became") },
+        (args) => h.review_creator_edit(args)),
       tool("trending_music", "YouTube's chart of the most popular music videos in a region (default GB): a starting point for a short's sound, with web research for Shorts trends.",
         { region: z.string().optional().describe("two-letter region code, e.g. GB") }, (args) => h.trending_music(args)),
       tool("save_sound_plan", "Record the sound chosen for this short (added in the YouTube app when posting): song, BPM, the part to use and why.",

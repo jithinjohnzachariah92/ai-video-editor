@@ -181,6 +181,20 @@ export const packages = sqliteTable("packages", {
  */
 
 /** Every video on the connected channel, refreshed by the analytics sync (YouTube Data API). */
+/**
+ * The creator's answer to one change they made on YouTube after approving a package (analytics/packageEdits.ts):
+ * "learned" (a playbook rule now covers it) or "one_off" (specific to that video). Keyed by what was posted, so
+ * a later, different edit of the same field comes up again.
+ */
+export const creatorEditReviews = sqliteTable("creator_edit_reviews", {
+  youtubeId: text("youtube_id").notNull(),
+  field: text("field", { enum: ["title", "description"] }).notNull(),
+  postedHash: text("posted_hash").notNull(),
+  outcome: text("outcome", { enum: ["learned", "one_off"] }).notNull(),
+  note: text("note"),
+  reviewedAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.youtubeId, t.field, t.postedHash] })]);
+
 export const ytVideos = sqliteTable("yt_videos", {
   youtubeId: text("youtube_id").primaryKey(),
   title: text("title").notNull(),
