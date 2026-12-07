@@ -25,10 +25,10 @@ const PlaybookPage = () => {
       </p>
       <p><AskAgentButton project={IDEAS_SPACE} label="Ask the agent to review it against recent projects" message={REVIEW_MESSAGE} />
         <span className="muted small"> (answers in the Ideas chat)</span></p>
-      {missing ? <p className="empty">No playbook yet. Run <code>bin/ave playbook init</code> to create it from the templates.</p> : files.map((f) => (
+      {missing ? <p className="empty">No playbook yet: the studio creates one from the templates when it starts. Restart the studio, or check its log if this stays.</p> : files.map((f) => (
         <section key={f.name} className="card playbook-file">
           <h2>{TITLES[f.name]} <span className="muted small">{f.name}</span></h2>
-          {f.text === null ? <p className="muted">Missing: run <code>bin/ave playbook init</code>.</p>
+          {f.text === null ? <p className="muted">Missing: the studio adds it from the template when it next starts.</p>
             : <pre className="playbook-text">{f.text.replace(/<!--[\s\S]*?-->\n*/g, "").trim()}</pre>}
         </section>
       ))}
