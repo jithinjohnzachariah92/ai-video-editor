@@ -7,6 +7,7 @@ bin/ave scan "<folder>" [--speech]           # probe every clip, contact sheets,
 bin/ave style reference/*.mp4 --name <style> # pacing, palette, loudness + draft style sheet
 bin/ave transcribe <clip> [--lang en]        # word timestamps (whisper.cpp)
 bin/ave speech <clip>                        # speech intervals (VAD)
+bin/ave tighten <name> --shots 3-9 [--dry-run] [--min-silence 0.6] [--no-punch-in]   # cut pauses and restarted takes from talking shots
 bin/ave new <name> --format vertical|landscape|square [--idea <id>]
 bin/ave storyboard <name> show [--shots 3-9] [--json]   # compact shot table (start, source, in, length, text, flags)
 bin/ave storyboard <name> set <shots|top> key=value ... # e.g. set 4 dur=2.5 crop_x=0.4 text.0.y=20 ; set top audio.mode=ambient

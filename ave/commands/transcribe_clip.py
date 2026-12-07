@@ -15,6 +15,11 @@ def add_parser(subparsers):
 
 
 def run_command(args):
-    words = transcribe_words(resolve_clip(args.clip), TRANSCRIPTS, args.lang)
+    from ave.analysis.clip_speech import speech_by_clip
+    from ave.talking.caption_check import caption_findings
+    clip = resolve_clip(args.clip)
+    words = transcribe_words(clip, TRANSCRIPTS, args.lang)
     log(" ".join(w["w"] for w in words))
     log(f"{len(words)} words")
+    for f in caption_findings(clip.name, words, speech_by_clip([clip.name]).get(clip.name), args.lang):
+        log(f"{f['level'].upper()}: {f['problem']} -> {f['suggestion']}")

@@ -13,6 +13,7 @@ The instructions are split by topic; each file below is loaded with this one.
 @docs/agent/ideas_from_footage.md
 @docs/agent/storyboard_format.md
 @docs/agent/shorts_from_long_videos.md
+@docs/agent/talking_head.md
 @docs/agent/packaging_for_youtube.md
 @docs/agent/editing_rules_of_thumb.md
 @docs/agent/channel_analytics_to_edits.md
