@@ -19,7 +19,7 @@ Package layout (one responsibility per module):
   maps/                 OpenStreetMap data, walking routes, animated route-map shots, map-area fitting
   ideas/                video ideas from raw footage, validated for the studio
   shorts/               route legs -> ranked short proposals -> linked vertical storyboards
-  analysis/             contact sheets, reference-video measurements
+  analysis/             contact sheets, reference-video measurements, render checks (text placement and size, black, loudness)
   render/               storyboard -> timeline -> text -> video -> audio -> export; chapters, manifest
   commands/             one file per CLI command
 """
