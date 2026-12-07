@@ -76,6 +76,8 @@ export const agentTurns = sqliteTable("agent_turns", {
   planWindowPercent: real("plan_window_percent"),
   planWindow: text("plan_window"),
   planWindowResetsAt: text("plan_window_resets_at"),
+  /** Continuing a turn the plan limit stopped, at limitResetsAt (agent/limitResume.ts): scheduled · done · cancelled. */
+  autoResume: text("auto_resume", { enum: ["scheduled", "done", "cancelled"] }),
 }, (t) => [index("agent_turns_project_idx").on(t.projectId)]);
 
 /**

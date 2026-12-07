@@ -24,11 +24,17 @@ import { logger } from "@/server/logging/logger";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { mediaHome, repoRoot } from "@/server/workspace/paths";
 import { simulatedQuery } from "@/server/agent/simulatedAgent";
+import { createLimitResumer, resetClock, scheduleResume, type LimitResumer } from "@/server/agent/limitResume";
+import { postNotice } from "@/server/agent/notices";
 
 export type QueryFn = (params: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>;
 
 export interface RunnerDeps {
   queryFn: QueryFn;
+  /** Called when the plan limit stopped a turn whose reset time is known (limitResume.ts schedules the continuation). */
+  onLimitStop?: (c: Conversation, turnId: number, resetsAt: string) => void;
+  /** Called when the creator sends a new message: it cancels a scheduled continuation (their newest word wins). */
+  onCreatorMessage?: (c: Conversation) => void;
   getDb: () => StudioDb;
   repoRoot: () => string;
   mediaHome: () => string;
@@ -180,6 +186,7 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     if (active.has(key)) throw new AgentBusyError(c);
     const controller = new AbortController();
     active.set(key, controller);
+    if (opts.source !== "studio") deps.onCreatorMessage?.(c);
     emit(c, { at: now(), kind: "user", text, ...(opts.source ? { source: opts.source } : {}) });
     publish(key, { at: now(), kind: "status", busy: true });
     const db = deps.getDb();
@@ -216,6 +223,7 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     } finally {
       noteLimitError(usage, ending.error);
       finishTurn(db, turnId, ending.status, ending.error, usage);
+      if (usage.limitHit && usage.limitResetsAt && ending.status !== "stopped") deps.onLimitStop?.(c, turnId, usage.limitResetsAt);
       activity.clear(key);
       active.delete(key);
       publish(key, { at: now(), kind: "status", busy: false });
@@ -251,4 +259,22 @@ export const agentRunner = (): AgentRunner =>
     getDb,
     repoRoot,
     mediaHome,
+    onLimitStop: (c, turnId, resetsAt) => {
+      scheduleResume(getDb(), turnId);
+      limitResumer().arm();
+      postNotice(c, { tone: "warn", text: `Your Claude plan's usage limit is reached. The agent will continue this by itself at ${resetClock(resetsAt)}, when it resets. Send a new message or press Stop to cancel that.` });
+    },
+    onCreatorMessage: (c) => {
+      if (limitResumer().cancel(c)) logger.info(`agent ${conversationKey(c)}`, "a new message cancelled the scheduled continuation");
+    },
+  }));
+
+const resumerStore = globalThis as typeof globalThis & { __studioLimitResumer?: LimitResumer };
+
+/** The app-wide scheduler that continues limit-stopped turns at the reset (armed at startup and on each stop). */
+export const limitResumer = (): LimitResumer =>
+  (resumerStore.__studioLimitResumer ??= createLimitResumer({
+    getDb,
+    isBusy: (c) => agentRunner().isBusy(c),
+    send: (c, text) => agentRunner().sendMessage(c, text, { source: "studio" }),
   }));

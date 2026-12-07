@@ -3,7 +3,7 @@
  * close turns a previous process left "running", supervise renders, continue unfinished YouTube uploads,
  * and keep the channel's analytics in sync.
  */
-import { agentRunner } from "@/server/agent/agentRunner";
+import { agentRunner, limitResumer } from "@/server/agent/agentRunner";
 import { editConversation } from "@/server/agent/conversations";
 import { listenerCount } from "@/server/agent/eventBus";
 import { postNotice } from "@/server/agent/notices";
@@ -44,6 +44,11 @@ export const startStudioServices = (): void => {
     if (cut) logger.warn("studio", `${cut} agent turn(s) were cut off when the studio last stopped; their projects offer Resume`);
   } catch (error) {
     logger.error("studio", "couldn't check for interrupted turns", error);
+  }
+  try {
+    limitResumer().arm();
+  } catch (error) {
+    logger.error("studio", "couldn't re-arm continuations after the plan limit", error);
   }
   setRunSettledHandler((project, run) => void renderSupervisor().handleRun(project, run));
   startRenderSupervisor(renderSupervisor());
