@@ -13,6 +13,7 @@ bin/ave storyboard <name> set <shots|top> key=value ... # e.g. set 4 dur=2.5 cro
 bin/ave storyboard <name> unset|remove|move|insert|check ...   # check also flags text under the Shorts player or too small, before rendering
 bin/ave frames <name> --shots 4,7            # one small sheet: 3 frames per shot, the kept crop marked (keyframes too)
 bin/ave frames <clip|name.mp4|name> [--project p] [--at 1,3.5 | --every 30 | --count 8] [--test]
+bin/ave eval list|check|freeze <name>|score <case> <name>   # approved videos as eval cases (see working_on_the_code.md)
 bin/ave render <name> [--detach]             # final render to export/ (--detach for full renders)
 bin/ave render <name> --test [--shots 3-17]  # preview to _working/<name>/tests/ (not a deliverable)
 bin/ave render <short> --for-app             # the edit without music -> export/<short>.app.mp4 (trending sound added in the YouTube app)
