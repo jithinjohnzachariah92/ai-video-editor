@@ -1,0 +1,1 @@
+ALTER TABLE `agent_turns` ADD `auto_resume` text;

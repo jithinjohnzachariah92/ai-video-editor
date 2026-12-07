@@ -178,6 +178,27 @@ describe("agent runner", () => {
     expect(row.limitResetsAt).toMatch(/T19:20:00.000Z$|T18:20:00.000Z$/); // GMT or BST, depending on the test date
   });
 
+  it("asks for a continuation when the limit stopped a turn, and a creator's new message cancels it", async () => {
+    const stops: { owner: string; resetsAt: string }[] = [];
+    const messages: string[] = [];
+    let first = true;
+    const r = createAgentRunner({
+      queryFn: () => (async function* () {
+        yield init();
+        if (first) { first = false; throw new Error("You've hit your 5-hour limit · resets 7:20pm (Europe/London)"); }
+        yield result();
+      })(),
+      getDb: () => db, repoRoot: () => "/repo", mediaHome: () => "/media",
+      onLimitStop: (c, _id, resetsAt) => stops.push({ owner: c.owner, resetsAt }),
+      onCreatorMessage: (c) => messages.push(c.owner),
+    });
+    await r.sendMessage(chat, "render it");
+    expect(stops).toHaveLength(1);
+    expect(stops[0].owner).toBe(project);
+    await r.sendMessage(chat, "continue", { source: "studio" });
+    expect(messages).toEqual([project]); // the studio's own continuation doesn't cancel anything
+  });
+
   it("keeps the latest plan-window reading, and a rejected one counts as a limit stop", async () => {
     const r = runner(async function* () {
       yield init();
