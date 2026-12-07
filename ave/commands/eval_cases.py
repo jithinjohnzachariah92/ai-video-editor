@@ -16,10 +16,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ave import evals
+from ave.analysis.clip_speech import speech_by_clip
 from ave.playbook import read_playbook
 from ave.render.storyboard_job import find_storyboard
 from ave.style_sheets import load_style
-from ave.workspace_paths import CLIP_LIBRARY, EVALS, PROJECTS
+from ave.workspace_paths import EVALS
 
 HELP = "eval cases from approved videos: freeze, list, check the toolkit, score an agent's storyboard"
 QUIET = True
@@ -48,19 +49,6 @@ def first_brief(project_dir):
         if event.get("kind") == "user" and event.get("text") and event.get("source") != "studio":
             return event["text"]
     return None
-
-
-def speech_by_clip(clip_names):
-    """Speech intervals per clip from every footage scan (clips.json), for the clips asked about."""
-    wanted, found = set(clip_names), {}
-    for clips_file in CLIP_LIBRARY.glob("*/clips.json"):
-        try:
-            for clip in json.loads(clips_file.read_text()):
-                if clip.get("name") in wanted and "speech" in clip:
-                    found[clip["name"]] = clip["speech"]
-        except (ValueError, TypeError):
-            continue
-    return found
 
 
 def _case_file(name):

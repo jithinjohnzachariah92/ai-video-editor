@@ -13,6 +13,7 @@ Package layout (one responsibility per module):
   playbook              the creator's playbook (how they like videos made), in the media workspace
   project_meta          a project's identity (project.json), apart from its storyboard
   storyboard_edits      checked edits to a storyboard (select shots, set fields, move/remove/insert, check)
+  talking/             talking shots: tighten (pauses, restarted takes), caption checks (script, missing words)
   evals                 eval cases from approved videos: toolkit snapshots and agent-storyboard scores
   video/                HDR tone-mapping, colour grade, framing to 4K, thumbnails
   audio/                decoding, loudness, speech detection, speech replacement
