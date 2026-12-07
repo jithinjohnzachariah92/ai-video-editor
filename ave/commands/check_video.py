@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ave import run_events
 from ave.analysis.contact_sheets import contact_sheet
+from ave.analysis.face_check import face_findings
 from ave.analysis.render_checks import audio_findings, black_findings, text_findings
 from ave.media_probe import probe
 from ave.process_runner import log, run
@@ -52,6 +53,22 @@ def _project_job(path):
         return None
 
 
+def _faces(frames):
+    """Cut-off faces on the check frames (skipped without the face model, or if a frame can't be read)."""
+    from PIL import Image
+    readable = []
+    for frame, label in frames:
+        try:
+            readable.append((float(label.rstrip("s")), Image.open(frame).convert("RGB")))
+        except (OSError, ValueError):
+            continue
+    try:
+        return face_findings(readable)
+    except Exception as error:  # the check must never stop a render's report
+        log(f"face check skipped: {error}")
+        return []
+
+
 def findings_for(job, duration, loudness, peak, black):
     target = None
     if job is not None:
@@ -78,6 +95,7 @@ def check_video(path, frame_count=8, job=None):
         frames.append((frame, f"{t:.1f}s"))
     sheet = path.with_name(f"{path.stem}.check.jpg")
     contact_sheet(frames, sheet, columns=4, tile_width=480 if info.get("orientation") == "landscape" else 270)
+    findings += _faces(frames)
     shutil.rmtree(tmp, ignore_errors=True)
 
     size = path.stat().st_size
