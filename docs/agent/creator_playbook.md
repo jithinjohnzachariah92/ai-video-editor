@@ -16,7 +16,9 @@ instructions under "Creator's playbook". In a terminal session, read it first: `
 Propose a change when you notice a lasting preference:
 - the user corrects the same thing a second time, or
 - they say "always", "never", "usually", "I like", "I usually add ...", or
-- they ask for a change and then approve the result, and it isn't specific to this one video.
+- they ask for a change and then approve the result, and it isn't specific to this one video, or
+- they changed an approved title or description on YouTube afterwards (the studio tool `creator_edits` lists
+  these; record their answer with `review_creator_edit`). Two videos changed the same way is a pattern.
 
 Propose exactly one line, saying where it goes, e.g. *"Add to shorts.md, Motion and sound: 'Every shot
 gets a subtle keyframe move' (from: covent_garden_reel, 27 Nov)?"* Edit the file only after a yes: the

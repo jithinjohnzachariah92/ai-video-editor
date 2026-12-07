@@ -350,3 +350,9 @@ a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 8px; font-size: 13px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* Approved vs posted package text (Changed on YouTube) */
+.creator-edit { margin: 0 0 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.edit-before { color: var(--muted); }
+.edit-before::before { content: "approved  "; font-size: 11px; }
+.edit-after::before { content: "posted  "; color: var(--muted); font-size: 11px; }

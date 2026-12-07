@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AppPostCard } from "@/components/AppPostCard";
+import { CreatorEditsCard } from "@/components/CreatorEditsCard";
+import { packageEdits } from "@/server/analytics/packageEdits";
 import { ProjectConsole } from "@/components/ProjectConsole";
 import { ProjectStream } from "@/components/ProjectStream";
 import { VideoHeader } from "@/components/VideoHeader";
@@ -124,6 +126,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
             packageSubject={readiness.packageSubject} packageApproved={readiness.packageApproved}
             packageForThisRender={readiness.packageForThisRender} problems={readiness.problems} blockers={readiness.blockers}
             upload={upload ? toUploadView(upload) : null} />
+          <CreatorEditsCard edits={packageEdits(db, { project: name })} />
           <div className="card">
             <h2>Approved render <span className="muted small">{project.lastRender.resolution} · {clock(project.lastRender.durationSeconds ?? 0)}</span></h2>
             {video
