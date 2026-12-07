@@ -19,6 +19,7 @@ import { fetchPastThumbnails } from "@/server/analytics/thumbnails";
 import { musicChart, saveSoundPlan, type MusicChart, type SoundPlan } from "@/server/analytics/music";
 import { nicheResearch, type NicheQuery, type NicheResult } from "@/server/analytics/niche";
 import { packageEdits, reviewPackageEdit, type EditedField } from "@/server/analytics/packageEdits";
+import { checkTitles, rewriteHints } from "@/lib/titleCheck";
 import { videoRow, videosOfProject } from "@/server/analytics/store";
 import { TRAFFIC_LABELS, videoAnalytics } from "@/server/analytics/views";
 import { getDb, type StudioDb } from "@/server/db/client";
@@ -27,7 +28,7 @@ import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
 
 export const STUDIO_SERVER = "studio";
 export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails",
-  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan", "creator_edits", "review_creator_edit"] as const;
+  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan", "creator_edits", "review_creator_edit", "check_titles"] as const;
 /** Tools the creator approves in the chat each time (Allow / Deny), so they're never pre-approved. */
 export const ASK_FIRST = new Set<string>(["start_experiment"]);
 export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
@@ -207,6 +208,18 @@ export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = def
     });
   },
 
+  check_titles: async ({ titles, kind }: { titles: string[]; kind: "shorts" | "videos" }) => {
+    const db = deps.getDb();
+    const { insights } = channelIntelligence(db);
+    const rewrites = packageEdits(db).filter((e) => e.field === "title").map((e) => ({ approved: e.approved, posted: e.posted }));
+    return text({
+      note: "Code's view of each candidate: YouTube's limits, how its shape fared on this channel (packaging findings with confidence: " +
+        "anecdotal = a hint) and the creator's own title rewrites. Use it to choose and to explain the choice; it doesn't replace judgment.",
+      your_rewrites: rewriteHints(rewrites),
+      titles: checkTitles(titles, kind, insights),
+    });
+  },
+
   review_creator_edit: async ({ youtube_id, field, outcome, note }: { youtube_id: string; field: EditedField; outcome: "learned" | "one_off"; note?: string }) =>
     reviewPackageEdit(deps.getDb(), youtube_id, field, outcome, note)
       ? text(`Recorded: the ${field} change on ${youtube_id} is ${outcome === "learned" ? "covered by the playbook" : "a one-off"}.`)
@@ -272,6 +285,8 @@ export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstanc
       tool("review_creator_edit", "Record the creator's answer to one change from creator_edits: learned (a playbook rule now covers it) or one_off (specific to that video), so it isn't raised again.",
         { youtube_id: z.string(), field: z.enum(["title", "description"]), outcome: z.enum(["learned", "one_off"]), note: z.string().optional().describe("e.g. the playbook line it became") },
         (args) => h.review_creator_edit(args)),
+      tool("check_titles", "Check 2-6 candidate titles before choosing: YouTube's limits, how each title's shape fared on this channel, and what the creator's own rewrites suggest.",
+        { titles: z.array(z.string()).min(1).max(8), kind: z.enum(["shorts", "videos"]) }, (args) => h.check_titles(args)),
       tool("trending_music", "YouTube's chart of the most popular music videos in a region (default GB): a starting point for a short's sound, with web research for Shorts trends.",
         { region: z.string().optional().describe("two-letter region code, e.g. GB") }, (args) => h.trending_music(args)),
       tool("save_sound_plan", "Record the sound chosen for this short (added in the YouTube app when posting): song, BPM, the part to use and why.",

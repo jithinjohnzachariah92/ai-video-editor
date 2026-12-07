@@ -94,6 +94,7 @@ const youtubeContext = (project: string): string => [
   ...intelligenceContext("thumbnails, a title or a description"),
   "Before you write a title or description, call creator_edits: what the creator changed on YouTube after approving earlier",
   "packages is how they really want them written. Follow it, and when a change repeats, propose it for the playbook.",
+  "Write 3-5 candidate titles and run check_titles on them before choosing; say which findings and rewrites decided it.",
   "When you save the package, pass the chosen thumbnail's traits (thumb_subject, thumb_text, thumb_faces, thumb_style)",
   "and a topic (a short reusable label, the same wording as earlier videos on that topic), so the studio learns what grows the channel.",
   "Most past videos' thumbnails aren't described yet: when the creator has a moment, use past_thumbnails, Read the images",
