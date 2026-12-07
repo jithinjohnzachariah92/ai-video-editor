@@ -17,6 +17,7 @@ import { approvedRunId } from "@/server/publishing/publishApproval";
 import { stageOf, uploadedRunOf } from "@/server/workspace/projectStages";
 import { StorageActions } from "@/components/StorageActions";
 import { UsageCard } from "@/components/UsageCard";
+import { StoryboardEditor } from "@/components/StoryboardEditor";
 import { RenderFindings } from "@/components/RenderFindings";
 import { currentPlanWindow, videoUsage } from "@/server/agent/usageReport";
 import { agentRunner } from "@/server/agent/agentRunner";
@@ -47,9 +48,6 @@ const readShots = async (project: string): Promise<Shot[]> => {
     return [];
   }
 };
-
-const shotSource = (shot: Shot) =>
-  shot.route ? (shot.route.overview ? "Map: overview" : `Map: to ${shot.route.to ?? "?"}`) : shot.clip ?? "–";
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -182,22 +180,7 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
           )}
           <div className="card">
             <h2>Storyboard <span className="muted small">{shots.length} shots · {project.format ?? "?"}</span></h2>
-            {shots.length === 0 ? <p className="muted">No shots yet.</p> : (
-              <table className="shots">
-                <thead><tr><th>#</th><th>Source</th><th>In</th><th>Len</th><th>Text</th></tr></thead>
-                <tbody>
-                  {shots.map((shot, i) => (
-                    <tr key={i}>
-                      <td>{i + 1}</td>
-                      <td>{shotSource(shot)}</td>
-                      <td>{shot.in ?? (shot.route ? "–" : 0)}</td>
-                      <td>{shot.dur ?? "–"}{shot.speed && shot.speed !== 1 ? ` ×${shot.speed}` : ""}</td>
-                      <td>{(shot.text ?? []).map((t) => t.text).filter(Boolean).join(" · ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+            {shots.length === 0 ? <p className="muted">No shots yet.</p> : <StoryboardEditor project={name} />}
           </div>
           <UsageCard usage={videoUsage(getDb(), [name, ...shorts.map((s) => s.name)])} shortCount={shorts.length}
             window={currentPlanWindow(getDb())} />
