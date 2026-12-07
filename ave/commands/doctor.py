@@ -31,6 +31,8 @@ def run_command(args):
     _line(whisper_binary(), f"whisper.cpp: {whisper_binary() or 'missing'}")
     _line(whisper_model(), f"whisper model: {whisper_model() or 'missing (models/ggml-*.bin)'}")
     _line((MODELS / "silero_vad.onnx").exists(), "Silero VAD speech model")
+    _line((MODELS / "face_detection_yunet_2023mar.onnx").exists(),
+          "YuNet face model (cut-off faces in `ave check`; re-run scripts/install_macos.sh to add it)")
     for module in ("numpy", "PIL", "onnxruntime"):
         try:
             __import__(module)

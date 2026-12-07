@@ -79,6 +79,10 @@ SILERO_COMMIT="446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
 fetch_verified "https://raw.githubusercontent.com/snakers4/silero-vad/$SILERO_COMMIT/src/silero_vad/data/silero_vad.onnx" \
   "$DATA/models/silero_vad.onnx" "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
 
+# YuNet face detector (MIT), OpenCV zoo: finds faces the frame cuts off in `ave check`
+fetch_verified "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx" \
+  "$DATA/models/face_detection_yunet_2023mar.onnx" "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+
 # 5. Whisper model (speech-to-text for captions), ggerganov/whisper.cpp on Hugging Face at a fixed revision.
 #    Default: small. Another model: AVE_WHISPER=medium AVE_WHISPER_SHA256=<sha256> bash install_macos.sh
 WHISPER_REVISION="5359861c739e955e79d9a303bcbc70fb988958b1"
