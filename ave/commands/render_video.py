@@ -132,7 +132,7 @@ def run_command(args):
             side_dir.mkdir(parents=True, exist_ok=True)
         result = render_storyboard(job, out, prune_cache=purpose == "final")
         with run_events.stage("check"):
-            summary = check_video(result.output)
+            summary = check_video(result.output, job=job)
         manifest = write_manifest(job, result.shots, result.total_seconds, result.text_events, result.output,
                                   run_events.active_run_id(), result.render_seconds, summary,
                                   purpose=purpose, folder=side_dir)

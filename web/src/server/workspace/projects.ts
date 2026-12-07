@@ -20,6 +20,15 @@ export interface RenderManifestSummary {
   outputPath: string | null;
   techniques: Record<string, unknown>;
   chapters: Chapter[];
+  /** What `ave check` found (analysis/render_checks.py): text under the Shorts player, small text, black gaps, loudness. */
+  findings: RenderFinding[];
+}
+
+export interface RenderFinding {
+  level: "fix" | "warn";
+  where: string;
+  problem: string;
+  suggestion: string;
 }
 
 export interface Chapter {
@@ -101,6 +110,12 @@ const toManifestSummary = (manifest: unknown): RenderManifestSummary | null => {
     techniques: isRecord(manifest.techniques) ? manifest.techniques : {},
     chapters: Array.isArray(manifest.chapters)
       ? manifest.chapters.filter(isRecord).map((c) => ({ start: Number(c.start ?? 0), title: String(c.title ?? "") }))
+      : [],
+    findings: Array.isArray(output.findings)
+      ? output.findings.filter(isRecord).map((f) => ({
+        level: f.level === "fix" ? "fix" : "warn",
+        where: String(f.where ?? ""), problem: String(f.problem ?? ""), suggestion: String(f.suggestion ?? ""),
+      }))
       : [],
   };
 };

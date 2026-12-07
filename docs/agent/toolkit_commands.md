@@ -10,7 +10,7 @@ bin/ave speech <clip>                        # speech intervals (VAD)
 bin/ave new <name> --format vertical|landscape|square [--idea <id>]
 bin/ave storyboard <name> show [--shots 3-9] [--json]   # compact shot table (start, source, in, length, text, flags)
 bin/ave storyboard <name> set <shots|top> key=value ... # e.g. set 4 dur=2.5 crop_x=0.4 text.0.y=20 ; set top audio.mode=ambient
-bin/ave storyboard <name> unset|remove|move|insert|check ...   # see `bin/ave storyboard --help`
+bin/ave storyboard <name> unset|remove|move|insert|check ...   # check also flags text under the Shorts player or too small, before rendering
 bin/ave frames <name> --shots 4,7            # one small sheet: 3 frames per shot, the kept crop marked (keyframes too)
 bin/ave frames <clip|name.mp4|name> [--project p] [--at 1,3.5 | --every 30 | --count 8] [--test]
 bin/ave render <name> [--detach]             # final render to export/ (--detach for full renders)
@@ -23,7 +23,7 @@ bin/ave link <short> <long video>            # make a project a short of a long 
 bin/ave thumbnails <name> --at "48:TEXT" ...  # thumbnail options from the final render (clean frames)
 bin/ave package <name> [--file - <<'PKG' ... PKG]   # show / save the YouTube package
 bin/ave migrate-workspace [--dry-run]        # move caches from the old layout into _working/
-bin/ave check <name>.mp4                     # file in export/ or any path: resolution, bitrate, loudness, frame sheet
+bin/ave check <name>.mp4                     # resolution, bitrate, loudness, frame sheet + findings (text under the Shorts player, small text, black gaps, loudness, clipping)
 bin/ave ideas --file - <<'IDEAS' ... IDEAS   # save video ideas (JSON on stdin) for the studio's Ideas page
 bin/ave propose-shorts <long video> [--count 5]   # rank route shorts -> projects/<long>/shorts_proposals.json
 bin/ave make-short <long video> <proposal id> [--name <name>]  # linked vertical short project

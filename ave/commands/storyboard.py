@@ -120,6 +120,11 @@ def run_command(args):
             print("ok" if not problems else "\n".join(f"- {p}" for p in problems))
             if problems:
                 sys.exit(1)
+            from ave.analysis.render_checks import text_findings
+            from ave.style_sheets import load_style
+            for f in text_findings(storyboard, load_style(storyboard.get("style"))):
+                command = f" ({f['command'].replace('<p>', Path(path).parent.name)})" if f.get("command") else ""
+                print(f"{f['level']}: {f['where']}: {f['problem']} -> {f['suggestion']}{command}")
             return
         updated, touched = apply_action(storyboard, args.action, args.args)
         _write(Path(path), updated)

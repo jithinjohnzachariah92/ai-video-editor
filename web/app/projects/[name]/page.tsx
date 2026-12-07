@@ -17,6 +17,7 @@ import { approvedRunId } from "@/server/publishing/publishApproval";
 import { stageOf, uploadedRunOf } from "@/server/workspace/projectStages";
 import { StorageActions } from "@/components/StorageActions";
 import { UsageCard } from "@/components/UsageCard";
+import { RenderFindings } from "@/components/RenderFindings";
 import { currentPlanWindow, videoUsage } from "@/server/agent/usageReport";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { readConversation } from "@/server/agent/conversationLog";
@@ -142,6 +143,7 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
                   {project.lastRender?.loudnessLufs != null && ` · ${project.lastRender.loudnessLufs} LUFS`}
                   {project.lastRender?.is4k === false && <span className="badge failed">not 4K</span>}
                 </div>
+                <RenderFindings findings={project.lastRender?.findings ?? []} project={name} />
                 {sheet && <details><summary className="muted small">frame check</summary><img className="sheet" src={sheet} alt="Frame check" /></details>}
               </>
             ) : project.hasLegacyExport

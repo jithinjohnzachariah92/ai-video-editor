@@ -356,3 +356,9 @@ a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap
 .edit-before { color: var(--muted); }
 .edit-before::before { content: "approved  "; font-size: 11px; }
 .edit-after::before { content: "posted  "; color: var(--muted); font-size: 11px; }
+
+/* Automatic render check findings */
+.findings ul { margin: 6px 0 8px; padding-left: 18px; font-size: 13px; }
+.findings li { margin-bottom: 4px; }
+.finding-fix::marker { color: var(--fail); }
+.finding-warn::marker { color: var(--run); }

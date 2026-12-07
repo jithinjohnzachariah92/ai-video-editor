@@ -18,7 +18,9 @@ describe("listProjects", () => {
     write(join(home, "projects/reel/storyboard.json"), JSON.stringify({ name: "Bond St reel", format: "vertical", shots: [{}, {}] }));
     write(join(home, "projects/reel/renders/20261126T100000Z-aaaa.manifest.json"), JSON.stringify({
       run_id: "20261126T100000Z-aaaa", rendered_at: "2026-11-26T10:00:00Z",
-      output: { resolution: "2160x3840", is_4k: true, duration: 30.5, path: "/x/reel.mp4" },
+      output: { resolution: "2160x3840", is_4k: true, duration: 30.5, path: "/x/reel.mp4",
+        findings: [{ level: "fix", where: "shot 2", problem: "label under the Shorts player", suggestion: "move it up", command: "x" },
+          { level: "odd", where: "whole video", problem: "quiet", suggestion: "check" }, "not a finding"] },
       techniques: { hook_text_in_first_1_5s: true },
     }));
     write(join(home, "_working/reel/render/seg/000.mp4"), Buffer.alloc(2048));
@@ -34,6 +36,10 @@ describe("listProjects", () => {
       lastRender: { resolution: "2160x3840", is4k: true, durationSeconds: 30.5 },
       lastRun: null,
     });
+    expect(projects[0].lastRender?.findings).toEqual([
+      { level: "fix", where: "shot 2", problem: "label under the Shorts player", suggestion: "move it up" },
+      { level: "warn", where: "whole video", problem: "quiet", suggestion: "check" },
+    ]);
   });
 });
 
