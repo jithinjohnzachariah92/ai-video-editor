@@ -19,6 +19,8 @@ for the vertical frame and text is laid out for it.
      `bin/ave frames <short> --shots all` (the kept strip is marked, keyframed moves included), then
      `bin/ave storyboard <short> set <shot> crop_x=0.35`, and look again at just that shot.
    - Keep `places` and `legs` as written (the link to the long video is in project.json, not here).
+   - **On the beat**: with studio music, `bin/ave beats <short>` puts the cuts on the music (do it last:
+     any later change to a shot's length takes its cut off the beat). With a trending sound, use `tempo`.
 5. Render (`bin/ave render <short>`), check, and report all shorts together with their lengths.
 
 ## Music: a trending sound, or studio music

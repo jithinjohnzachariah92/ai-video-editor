@@ -43,7 +43,7 @@ def _shot_audio(job, shot, settings, style_audio):
     return samples * db_to_gain(gain_db)
 
 
-def _find_music(job, name):
+def find_music(job, name):
     path = Path(name).expanduser()
     if path.is_absolute():
         return path
@@ -52,7 +52,7 @@ def _find_music(job, name):
 
 def _music_bed(job, settings, style_audio, total_samples):
     import numpy as np
-    music = decode_audio(str(_find_music(job, settings["music"])), float(settings.get("music_in", 0)))
+    music = decode_audio(str(find_music(job, settings["music"])), float(settings.get("music_in", 0)))
     if not len(music):
         return None
     music = np.tile(music, (int(np.ceil(total_samples / len(music))), 1))[:total_samples]
@@ -67,7 +67,7 @@ def _cue_audio(job, cue, start_s, end_s, total_samples):
     import numpy as np
     track = np.zeros((total_samples, 2), np.float32)
     start, end = int(round(start_s * SR)), min(total_samples, int(round(end_s * SR)))
-    music = decode_audio(str(_find_music(job, cue["music"])), float(cue.get("in", 0)), (end - start) / SR)
+    music = decode_audio(str(find_music(job, cue["music"])), float(cue.get("in", 0)), (end - start) / SR)
     n = min(len(music), end - start)
     if n <= 0:
         return track
