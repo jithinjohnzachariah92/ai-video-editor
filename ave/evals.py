@@ -85,10 +85,10 @@ def _hook_start(storyboard):
 
 def is_talking_shot(shot, audio_mode):
     """Whether the storyboard keeps this shot's speech as something to listen to (not background):
-    "music": false / "pauses" mark talking shots; in "original" mode every shot not turned down is."""
+    "music": false / "pauses" / "duck" mark talking shots; in "original" mode every shot not turned down is."""
     if shot.get("mute") or audio_mode not in KEEPS_SPEECH:
         return False
-    if shot.get("music") is False or shot.get("music") == "pauses":
+    if shot.get("music") is False or shot.get("music") in ("pauses", "duck"):
         return True
     quiet = isinstance(shot.get("audio_db"), (int, float)) and shot["audio_db"] <= BACKGROUND_DB
     return audio_mode == "original" and not quiet

@@ -12,7 +12,8 @@
  "captions": "none",                    // "auto" = whisper captions from clip speech
  "captions_lang": "en",
  "audio": {"mode": "original",          // original | ambient (speech replaced by ambience) | music | mix | none
-           "mute_speech": false, "music": "music/track.mp3", "music_db": -18, "target_lufs": -14},
+           "mute_speech": false, "music": "music/track.mp3", "music_db": -18, "target_lufs": -14,
+           "crossfade_sec": 0.16},            // sound crossfade at cuts (0 = hard cuts); never pulls in cut-out speech
  "fade_in": 0.0, "fade_out": 0.4,
  "codec": "h264",                       // or "hevc" (smaller files, Apple encoder)
  "shots": [
@@ -20,7 +21,9 @@
    "crop_x": 0.5,                        // 0..1 horizontal position of the vertical crop
    "fit": "fill",                        // fill (crop) | fit (whole frame on blurred background)
    "zoom": 1.0, "speed": 1.0, "audio_db": 0, "mute": false, "captions": true,
-   "music": true,                        // false = no bed (talking); "pauses" = bed only in speech pauses ≥ 2 s; ~0.8 s fades
+   "music": true,                        // false = no bed (talking); "pauses" = bed only in speech pauses ≥ 2 s;
+                                         // "duck" = bed stays, 10 dB lower under speech; ~0.8 s fades
+   "j_cut": 0.0, "l_cut": 0.0,           // seconds this shot's sound starts before its picture / runs on after it (≤ 2)
    "grade": {"saturation": 1.15},
    "text": [{"text": "Bond Street", "style": "title", "start": 0, "end": 2.0, "y": 18}]}
  ],

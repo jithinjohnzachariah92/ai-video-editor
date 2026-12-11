@@ -208,6 +208,11 @@ def check(storyboard):
                 value = shot[key]
                 if not _number(value) or (value < low if inclusive else value <= low):
                     problems.append(f"shot {number}: \"{key}\" must be a number {'>=' if inclusive else '>'} {low} (got {value!r})")
+        for key in ("j_cut", "l_cut"):
+            if key in shot and (not _number(shot[key]) or not 0 <= shot[key] <= 2):
+                problems.append(f"shot {number}: \"{key}\" must be seconds between 0 and 2 (got {shot[key]!r})")
+        if "music" in shot and shot["music"] not in (True, False, "pauses", "duck"):
+            problems.append(f"shot {number}: \"music\" must be true, false, \"pauses\" or \"duck\" (got {shot['music']!r})")
         if "crop_x" in shot and (not _number(shot["crop_x"]) or not 0 <= shot["crop_x"] <= 1):
             problems.append(f"shot {number}: \"crop_x\" must be between 0 and 1 (got {shot['crop_x']!r})")
         text = shot.get("text", [])
