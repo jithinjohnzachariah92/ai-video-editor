@@ -22,7 +22,7 @@ HOP = 512
 MIN_BPM, MAX_BPM = 40.0, 220.0
 PRIOR_BPM = 120.0
 TIGHTNESS = 100.0          # how strongly beats keep to one period (Ellis' alpha)
-CACHE_VERSION = 2
+CACHE_VERSION = 9
 ATTACK_LEAD = 0.0175      # s: the flux registers a hit this much before it reaches the frame centre
                           # (measured on click tracks at 72-150 BPM; see tests/test_beat_tracking.py)
 
@@ -51,17 +51,26 @@ def onset_envelope(mono, rate=ANALYSIS_RATE):
     return (envelope / spread if spread > 0 else envelope), fps, FRAME / 2 / rate + ATTACK_LEAD
 
 
-def estimate_tempo(envelope, fps):
-    """Beats per minute, or None when there is no steady pulse to find."""
+def estimate_tempo(envelope, fps, valid=None):
+    """Beats per minute, or None when there is no steady pulse to find.
+
+    valid: per-frame 1/0, where 0 means "unknown" (e.g. around a cut). The autocorrelation then uses only
+    pairs of known frames, normalised by how many there are, so the pattern of unknown stretches can't
+    itself look like a rhythm."""
     import numpy as np
     lags = np.arange(int(math.floor(60 * fps / MAX_BPM)), int(math.ceil(60 * fps / MIN_BPM)) + 1)
     if len(envelope) < lags[-1] * 2:
         return None
+    w = np.ones(len(envelope)) if valid is None else np.asarray(valid, dtype=np.float64)
     # smooth over ~1 frame first: a period that falls between two whole frames would otherwise split its
     # peak across both lags and lose to half the tempo, whose period lands nearer a whole frame
-    smooth = np.convolve(envelope, np.exp(-0.5 * np.arange(-3, 4) ** 2), mode="same")
-    centred = smooth - smooth.mean()
-    full = np.correlate(centred, centred, mode="full")[len(centred) - 1:]
+    kernel = np.exp(-0.5 * np.arange(-3, 4) ** 2)
+    smooth = np.convolve(envelope * w, kernel, mode="same") / np.maximum(np.convolve(w, kernel, mode="same"), 1e-9)
+    if w.sum() < lags[-1] * 2:
+        return None
+    centred = (smooth - (smooth * w).sum() / w.sum()) * w
+    pairs = np.correlate(w, w, mode="full")[len(w) - 1:]
+    full = np.correlate(centred, centred, mode="full")[len(centred) - 1:] / np.maximum(pairs, 1.0)
     if full[0] <= 0:
         return None
     strength = full[lags] / full[0]
@@ -78,10 +87,15 @@ def estimate_tempo(envelope, fps):
     return 60 * fps / lag
 
 
-def track_beats(envelope, fps, bpm, tightness=TIGHTNESS):
-    """Frame indices of the beats (Ellis' dynamic programming)."""
+def track_beats(envelope, fps, bpm, tightness=TIGHTNESS, valid=None):
+    """Frame indices of the beats (Ellis' dynamic programming). Unknown frames (valid 0) carry the track's
+    average onset strength - neither pulling a beat towards them nor pushing it away - so a beat there is
+    placed by the rhythm alone, and isn't moved onto a "hit" that may be a cut."""
     import numpy as np
     period = 60 * fps / bpm
+    if valid is not None:
+        valid = np.asarray(valid, dtype=bool)
+        envelope = np.where(valid, envelope, envelope[valid].mean() if valid.any() else 0.0)
     width = max(1, int(round(period / 16)))
     kernel = np.exp(-0.5 * (np.arange(-2 * width, 2 * width + 1) / width) ** 2)
     local = np.convolve(envelope, kernel, mode="same")
@@ -111,31 +125,72 @@ def track_beats(envelope, fps, bpm, tightness=TIGHTNESS):
     if not strong.any():
         return []
     reach = max(1, int(round(period / 16)))                     # the chain keeps the rhythm; each beat
-    return [max(range(max(0, b - reach), min(n, b + reach + 1)), key=lambda f: envelope[f])  # sits on its hit
+    return [b if valid is not None and not valid[b] else
+            max(range(max(0, b - reach), min(n, b + reach + 1)), key=lambda f: envelope[f])  # sits on its hit
             for b in beats[first:last]]
 
 
-def analyse(mono, rate=ANALYSIS_RATE):
-    """{"bpm": float | None, "beats": [seconds...], "duration": seconds} for a mono signal."""
+CUT_MASK_SECONDS = 0.06
+
+
+def _settle_phase(masked, full, period):
+    """With the cut moments hidden, an edit that cuts on every other beat hides half of them, and the chain
+    can lock onto the off-beats between (a tune with strong off-beats fits either way). The chain that heard
+    everything knows which is the beat - its weakness is single beats pulled towards cuts, not the phase -
+    so when the hidden-cut chain sits about half a beat from it, it moves by half a beat. The gaps are
+    averaged as angles around the period: half a beat out reads as +11 or -11 frames depending on the
+    nearer neighbour, and a plain median of those lands on neither."""
+    import numpy as np
+    full = np.asarray(full)
+    if not len(full) or not masked:
+        return masked
+    gaps = np.array([b - full[np.argmin(np.abs(full - b))] for b in masked], dtype=float)
+    shift = np.angle(np.exp(2j * np.pi * gaps / period).mean()) / (2 * np.pi) * period
+    if abs(shift) < 0.3 * period:
+        return masked
+    return [int(round(b - shift)) for b in masked]
+
+
+def analyse(mono, rate=ANALYSIS_RATE, ignore_times=()):
+    """{"bpm": float | None, "beats": [seconds...], "duration": seconds} for a mono signal.
+
+    ignore_times: moments whose onsets aren't music - the cuts of a finished video, where the background
+    sound changes abruptly. Left in, the tracker partly locks onto the cuts and then finds them "on the beat"
+    (a 34 s short read 50% against the 15% its storyboard has). Those moments are unknown to the beat chain
+    (placed by rhythm, not pulled onto the cut); the tempo still comes from the whole track."""
     envelope, fps, offset = onset_envelope(mono, rate)
+    valid = None
+    if len(ignore_times) and len(envelope):
+        import numpy as np
+        valid = np.ones(len(envelope))
+        for t in ignore_times:
+            a, b = int((t - CUT_MASK_SECONDS - offset) * fps), int((t + CUT_MASK_SECONDS - offset) * fps) + 1
+            valid[max(0, a):max(0, b)] = 0.0
     duration = round(len(mono) / rate, 3)
+    # tempo from everything: cuts on the beat reinforce the true tempo, while leaving the cut moments out
+    # removes exactly the beats an on-beat edit cuts on (116 BPM read as 77). Known limit: cuts at a strictly
+    # regular rhythm just off the beat can pull it (a synthetic edit read 116 as 91); real edits rarely do.
     bpm = estimate_tempo(envelope, fps) if len(envelope) else None
     if bpm is None:
         return {"bpm": None, "beats": [], "duration": duration}
-    beats = [round(f / fps + offset, 4) for f in track_beats(envelope, fps, bpm)]
+    frames = track_beats(envelope, fps, bpm, valid=valid)
+    if valid is not None and frames:
+        frames = _settle_phase(frames, track_beats(envelope, fps, bpm), 60 * fps / bpm)
+    beats = [round(f / fps + offset, 4) for f in frames]
     return {"bpm": round(bpm, 2), "beats": beats, "duration": duration}
 
 
-def music_beats(path, start=0.0, cache_dir=None):
-    """Beats of a music file from `start` seconds (cached per file, size, mtime and start)."""
+def music_beats(path, start=0.0, cache_dir=None, ignore_times=()):
+    """Beats of a music file from `start` seconds (cached per file, size, mtime, start and ignored times)."""
     path = Path(path)
     stat = path.stat()
-    key = hashlib.sha1(f"{CACHE_VERSION}|{path.resolve()}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}".encode()).hexdigest()[:16]
+    ignore = ",".join(f"{t:.2f}" for t in ignore_times)
+    key = hashlib.sha1(f"{CACHE_VERSION}|{path.resolve()}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{ignore}".encode()).hexdigest()[:16]
     cached = Path(cache_dir) / f"beats-{key}.json" if cache_dir else None
     if cached and cached.exists():
         return json.loads(cached.read_text())
     mono = decode_audio(str(path), float(start), sample_rate=ANALYSIS_RATE, channels=1)[:, 0]
-    result = analyse(mono)
+    result = analyse(mono, ignore_times=ignore_times)
     if cached:
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_text(json.dumps(result))

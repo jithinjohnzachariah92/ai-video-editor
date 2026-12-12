@@ -4,7 +4,7 @@
 bin/ave doctor                               # tools, encoders, models, fonts
 bin/ave playbook [show|init|path]            # the user's playbook (read it first in a terminal session)
 bin/ave scan "<folder>" [--speech]           # probe every clip, contact sheets, GPS, % talking
-bin/ave style reference/*.mp4 --name <style> # pacing, palette, loudness + draft style sheet
+bin/ave style reference/*.mp4 --name <style> [--compare <project>]   # pacing profile, cuts on the music (vs chance), palette, loudness; --compare: a project next to them
 bin/ave transcribe <clip> [--lang en]        # word timestamps (whisper.cpp)
 bin/ave speech <clip>                        # speech intervals (VAD)
 bin/ave tighten <name> --shots 3-9 [--dry-run] [--min-silence 0.6] [--no-punch-in]   # cut pauses and restarted takes from talking shots
