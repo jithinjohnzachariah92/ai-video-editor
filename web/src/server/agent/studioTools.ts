@@ -21,14 +21,19 @@ import { nicheResearch, type NicheQuery, type NicheResult } from "@/server/analy
 import { packageEdits, reviewPackageEdit, type EditedField } from "@/server/analytics/packageEdits";
 import { checkTitles, rewriteHints } from "@/lib/titleCheck";
 import { videoRow, videosOfProject } from "@/server/analytics/store";
-import { TRAFFIC_LABELS, videoAnalytics } from "@/server/analytics/views";
+import { retentionLessonsOf, TRAFFIC_LABELS, videoAnalytics } from "@/server/analytics/views";
+import { checkAgainstLessons, clock, type ShotSpec } from "@/lib/retention";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { paths } from "@/server/workspace/paths";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { SPACES } from "@/server/workspace/projectNames";
 import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
 
 export const STUDIO_SERVER = "studio";
 export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails",
-  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan", "creator_edits", "review_creator_edit", "check_titles"] as const;
+  "start_experiment", "stop_experiment", "trending_music", "save_sound_plan", "creator_edits", "review_creator_edit", "check_titles",
+  "retention_lessons"] as const;
 /** Tools the creator approves in the chat each time (Allow / Deny), so they're never pre-approved. */
 export const ASK_FIRST = new Set<string>(["start_experiment"]);
 export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
@@ -139,12 +144,43 @@ export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = def
       lifetime: { views: a.video.viewCount, likes: a.video.likeCount, comments: a.video.commentCount },
       avg_pct_viewed: round(a.totals?.viewedPct, 1), impressions: a.totals?.impressions, ctr: round(a.totals?.ctr),
       hook_hold: round(a.hookHold),
-      biggest_drops: a.drops.map((d) => ({ at_s: Math.round(d.seconds), lost_points: Math.round(d.lost * 100), chapter: d.chapter?.title ?? null,
-        shot: d.shot ? { index: d.shot.index, clip: d.shot.clip, text: d.shot.text } : null })),
+      weak_stretches: {
+        note: "Where viewers left faster than for videos of similar length (YouTube's relative retention), opening excluded (that's hook_hold). The curve has 100 points, so a stretch spans several shots: look at all of them (bin/ave frames) before saying why. Facts are what the storyboard says, not causes.",
+        stretches: a.weakStretches.map((w) => ({ from: clock(w.start), to: clock(w.end), relative_fell_points: Math.round(w.fell * 100),
+          chapter: w.chapter?.title ?? null, shots: w.facts.map((f) => ({ shot: f.shot, length_s: round(f.length, 1), facts: f.facts })) })),
+      },
+      biggest_raw_drops: {
+        note: "The largest falls in the plain curve. Mostly every video's natural decline in its first seconds; weak_stretches says more about the edit.",
+        drops: a.drops.map((d) => ({ at_s: Math.round(d.seconds), lost_points: Math.round(d.lost * 100), chapter: d.chapter?.title ?? null,
+          shot: d.shot ? { index: d.shot.index, clip: d.shot.clip, text: d.shot.text } : null })),
+      },
       retention_vs_similar_length: a.retention.length ? round(a.retention.reduce((s, r) => s + (r.relativePerformance ?? 0.5), 0) / a.retention.length, 2) : null,
       traffic: a.traffic.map((t) => ({ source: TRAFFIC_LABELS[t.source] ?? t.source, views: t.views })),
       search_terms: a.searchTerms.slice(0, 15).map((t) => ({ term: t.term, views: t.views })),
       techniques: a.techniques,
+    });
+  },
+
+  retention_lessons: async ({ kind, project }: { kind: "shorts" | "videos"; project?: string }) => {
+    const db = deps.getDb();
+    const { lessons, tally, videosRead } = retentionLessonsOf(db, kind === "shorts");
+    const name = project ?? (SPACES.has(c.owner) ? null : c.owner);
+    let check: { shot: number; facts: string[]; fix: string }[] | null = null;
+    if (name && lessons.length) {
+      try {
+        const storyboard = JSON.parse(readFileSync(join(paths().projects, name, "storyboard.json"), "utf8")) as { shots?: (ShotSpec & { dur?: number; speed?: number })[] };
+        const specs = (storyboard.shots ?? []).map((s) => ({ ...s, length: typeof s.dur === "number" ? s.dur / (s.speed || 1) : null }));
+        check = checkAgainstLessons(specs, lessons);
+      } catch {
+        check = null;
+      }
+    }
+    return text({
+      note: "What the creator's own studio-made videos say about the shots in their weak stretches (where viewers left faster than for similar videos). A lesson needs the same fact in weak stretches of 2+ videos and 1.5x as common there as elsewhere. Correlation from few videos: say so, and let the creator decide.",
+      videos_read: videosRead,
+      lessons: lessons.map((l) => ({ fact: l.fact, in_weak_stretches: round(l.inWeak), elsewhere: round(l.elsewhere), videos: l.videos, confidence: l.confidence })),
+      not_lessons_yet: lessons.length ? undefined : tally.map((t) => ({ fact: t.fact, in_weak_stretches: round(t.inWeak), elsewhere: round(t.elsewhere), videos: t.videos })),
+      storyboard_check: name ? (lessons.length ? check : "no lessons yet, so nothing to check the storyboard against") : undefined,
     });
   },
 
@@ -272,8 +308,10 @@ export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstanc
         { youtube_ids: z.array(z.string()).optional(), limit: z.number().optional() }, (args) => h.past_thumbnails(args)),
       tool("channel_insights", "What the channel's own numbers say: baselines, findings by trait with confidence, and every video's results and traits. Read before proposing a storyboard, a short, music or a package.",
         { kind: z.enum(["shorts", "videos"]).optional() }, (args) => h.channel_insights(args)),
-      tool("video_report", "One channel video's numbers against its edit: retention drops placed on shots and chapters, the hook's result, CTR, traffic, search terms. Defaults to this project's video.",
+      tool("video_report", "One channel video's numbers against its edit: weak stretches (where viewers left faster than for similar videos) with their shots, the hook's result, CTR, traffic, search terms. Defaults to this project's video.",
         { youtube_id: z.string().optional(), project: z.string().optional() }, (args) => h.video_report(args)),
+      tool("retention_lessons", "What the creator's own videos say about the shots where viewers left faster than for similar videos, and which shots of this project's storyboard match a lesson (with the fix). Read before proposing a storyboard.",
+        { kind: z.enum(["shorts", "videos"]), project: z.string().optional() }, (args) => h.retention_lessons(args)),
       tool("niche_research", "What works beyond the channel: recent videos on a topic that beat their channel's size. Uses a limited daily search budget; results are cached a day.",
         { query: z.string().describe("e.g. london christmas lights walk"), kind: z.enum(["shorts", "videos"]), days: z.number().optional().describe("look back this many days (7-365, default 90)") },
         (args) => h.niche_research(args)),
