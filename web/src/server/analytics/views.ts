@@ -7,7 +7,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, gte, sql } from "drizzle-orm";
 
-import { biggestDrops, shotSpans, stillWatchingAt, type Chapter, type ShotSpan } from "@/lib/retention";
+import {
+  biggestDrops, factTally, median, retentionLessons, shotFacts, shotSpans, stillWatchingAt, weakStretches,
+  type Chapter, type ShotSpan, type ShotSpec, type VideoForLessons,
+} from "@/lib/retention";
 import {
   channelVideoRows, dailyOf, reachOf, retentionOf, searchTermsOf, trafficOf, videoRow, videoTotals,
 } from "@/server/analytics/store";
@@ -56,6 +59,7 @@ interface Manifest {
   shots?: ManifestShot[];
   chapters?: Chapter[];
   techniques?: Record<string, unknown>;
+  storyboard?: { shots?: ShotSpec[] };
 }
 
 /** The manifest of the render that became this YouTube video (its upload's run), if the studio made it. */
@@ -93,12 +97,42 @@ export const videoAnalytics = (db: StudioDb, youtubeId: string) => {
     shots: spans,
     techniques: manifest?.techniques ?? null,
     drops: retention.length ? biggestDrops(retention, duration, spans, chapters, 3) : [],
+    /** Where viewers left faster than for similar videos (the relative curve), with what the storyboard says about those shots. */
+    weakStretches: retention.length ? weakStretchesWithFacts(retention, duration, spans, chapters, manifest?.storyboard?.shots ?? [], isShort(video)) : [],
     /** Share of starting viewers still watching at 30 s (or a third of a short): the hook's result. */
     hookHold: retention.length ? stillWatchingAt(retention, duration, isShort(video) ? Math.min(duration / 3, 15) : 30) : null,
   };
 };
 
 export type VideoAnalytics = NonNullable<ReturnType<typeof videoAnalytics>>;
+
+const openingOf = (short: boolean, duration: number): number => (short ? Math.min(duration / 3, 15) : 30);
+
+const weakStretchesWithFacts = (retention: Parameters<typeof weakStretches>[0], duration: number, spans: ShotSpan[],
+  chapters: Chapter[], specs: ShotSpec[], short: boolean) => {
+  const typical = median(spans.map((s) => s.end - s.start));
+  return weakStretches(retention, duration, spans, chapters, { openingSeconds: openingOf(short, duration) }).map((w) => ({
+    ...w,
+    facts: w.shots.map((s) => ({ shot: s.index + 1, length: s.end - s.start,
+      facts: shotFacts(specs[s.index] ?? {}, s.end - s.start, typical, s.index ? specs[s.index - 1] ?? null : null) })),
+  }));
+};
+
+/** Every studio-made video with a retention curve and the manifest of the render that was uploaded. */
+export const studioVideosForLessons = (db: StudioDb): VideoForLessons[] =>
+  channelVideoRows(db).flatMap((v) => {
+    const manifest = uploadedManifest(db, v.youtubeId, v.project);
+    const retention = retentionOf(db, v.youtubeId);
+    if (!manifest?.shots?.length || !retention.length) return [];
+    return [{ youtubeId: v.youtubeId, title: v.title, short: isShort(v), duration: manifest.output?.duration ?? v.durationSeconds ?? 0,
+      retention, spans: shotSpans(manifest.shots), specs: manifest.storyboard?.shots ?? [] }];
+  });
+
+/** What the creator's own videos say about the kinds of shots in their weak stretches, kind by kind. */
+export const retentionLessonsOf = (db: StudioDb, short: boolean) => {
+  const videos = studioVideosForLessons(db).filter((v) => v.short === short);
+  return { ...factTally(videos), lessons: retentionLessons(videos) };
+};
 
 /** YouTube's traffic source codes in plain words. */
 export const TRAFFIC_LABELS: Record<string, string> = {

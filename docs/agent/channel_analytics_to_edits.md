@@ -8,7 +8,8 @@ with your studio tools; YouTube's own guidance is in `docs/agent/youtube_princip
 |---|---|
 | `growth_brief` | read first: what the channel's breakout videos share, the findings tied to growth, recent niche outliers |
 | `channel_insights` | the channel's usual results (baselines), findings by trait with confidence, every video's numbers and traits |
-| `video_report` | one video: retention drops placed on shots and chapters, the hook's result, CTR, traffic, search terms |
+| `video_report` | one video: weak stretches (where viewers left faster than for similar videos) with their shots, the hook's result, CTR, traffic, search terms |
+| `retention_lessons` | across the creator's studio-made videos: which kinds of shot keep turning up in weak stretches, and which shots of this storyboard match (with the fix) |
 | `niche_research` | recent videos on a topic that beat their channel's size (limited daily budget, cached a day) |
 | `trending_music` | YouTube's chart of popular music in a region (a starting point for a short's sound) |
 | `declare_traits` | record what can't be read from files: the thumbnail's subject and text, the music's source, the topic |
@@ -29,7 +30,11 @@ Retention (`hook_hold`, average % viewed) explains *why*; the growth measures sa
 1. `growth_brief`, then `channel_insights` (and `video_report` for the long video a short comes from, or the last similar
    video). For a new angle: `niche_research`.
 2. Turn findings into concrete decisions, e.g.:
-   - biggest drop at shot 4 (a slow establishing shot) -> open on the payoff, cut similar shots shorter
+   - a weak stretch at 8:56-9:43 (shots 72-79) -> look at those shots (`bin/ave frames`), say what you see, propose a fix
+     for that kind of shot; never blame one shot: a curve point spans several
+   - `retention_lessons` lists a lesson (e.g. long talking shots, anecdotal, 2 videos) -> run it on the new storyboard
+     and propose its fixes for the matching shots, naming the lesson and its confidence. No lessons yet: say so; don't
+     invent a pattern from one video
    - `hook_hold` below the channel's usual -> first line says what the title promised; best moment earlier
    - top search term "london christmas lights 2026" -> in the title, the first on-screen line and a chapter
    - Shorts with hook text in the first 1.5 s did better (anecdotal, 2 vs 2) -> keep doing it, and say so
