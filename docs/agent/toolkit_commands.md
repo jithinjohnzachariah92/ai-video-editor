@@ -20,6 +20,7 @@ bin/ave render <name> --test [--shots 3-17]  # preview to _working/<name>/tests/
 bin/ave render <short> --for-app             # the edit without music -> export/<short>.app.mp4 (trending sound added in the YouTube app)
 bin/ave tempo <short> --bpm 104 [--beats 2] [--dry-run]  # snap shots to whole beats of the chosen song
 bin/ave beats <name> [--dry-run] [--max-shift 0.25]   # move music-led cuts onto the music bed's beats (half-beats for slow songs)
+bin/ave match <name> [--shots 3-9] [--no-shake] [--apply]   # shots that shake or don't match their neighbours' exposure/colour -> stabilize/grade suggestions
 bin/ave poster <name>                        # a still of the final render for the studio (cached per render)
 bin/ave mark <name> test|video               # what a project is for (studio: Tests & scratch vs videos)
 bin/ave link <short> <long video>            # make a project a short of a long video (--unlink to undo)

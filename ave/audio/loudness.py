@@ -4,7 +4,7 @@ import json
 from ave.process_runner import run
 from ave.workspace_paths import AUDIO_SAMPLE_RATE
 
-TRUE_PEAK_DB = -1.0
+TRUE_PEAK_DB = -1.5   # limiter ceiling below YouTube's -1 dBTP: AAC encoding adds ~0.1-0.3 dB of overshoot
 LOUDNESS_RANGE = 11
 
 
