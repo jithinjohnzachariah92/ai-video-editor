@@ -41,5 +41,41 @@ class BeatTracking(unittest.TestCase):
         self.assertEqual(analyse(np.zeros(1000, np.float32))["beats"], [])
 
 
+class FinishedVideo(unittest.TestCase):
+    """A finished video's cuts make sounds of their own; analyse(ignore_times=cuts) must neither find cuts
+    "on the beat" because of them nor lose the beat when the cuts really are on it."""
+
+    def edit(self, cuts, bpm=116, seconds=30):
+        signal, clicks = click_track(bpm, 0.3, seconds, seed=7)
+        offbeats = clicks[:-1] + 30 / bpm      # off-beats at 85% of the beat: strong enough that, with the
+        # cut beats hidden, the chain locks onto them unless the phase is settled (this test fails without it)
+        n = int(0.03 * R)
+        click = (np.sin(2 * np.pi * 1000 * np.arange(n) / R) * np.exp(-np.arange(n) / (0.005 * R))).astype(np.float32)
+        for t in offbeats:
+            i = int(t * R)
+            signal[i:i + n] += 0.85 * click
+        rng = np.random.default_rng(1)
+        bounds = [0.0] + list(cuts) + [seconds]
+        for k, (a, b) in enumerate(zip(bounds, bounds[1:])):  # each shot's own room noise: a jump at every cut
+            i, j = int(a * R), int(b * R)
+            signal[i:j] += rng.normal(0, 0.05 + 0.1 * (k % 3), j - i).astype(np.float32)
+        return signal, clicks
+
+    def share(self, beats, cuts):
+        return np.mean([min(abs(np.asarray(beats) - c)) <= 2 / 30 for c in cuts])
+
+    def test_cuts_on_every_other_beat_are_found_on_it(self):
+        _, clicks = click_track(116, 0.3, 30)
+        cuts = [c for c in clicks[2::2] if c < 29]
+        signal, _ = self.edit(cuts)
+        self.assertGreater(self.share(analyse(signal, ignore_times=cuts)["beats"], cuts), 0.8)
+
+    def test_cuts_between_beats_are_not(self):
+        _, clicks = click_track(116, 0.3, 30)
+        cuts = [c + 0.13 for c in clicks[2::2] if c < 29]
+        signal, _ = self.edit(cuts)
+        self.assertLess(self.share(analyse(signal, ignore_times=cuts)["beats"], cuts), 0.2)
+
+
 if __name__ == "__main__":
     unittest.main()

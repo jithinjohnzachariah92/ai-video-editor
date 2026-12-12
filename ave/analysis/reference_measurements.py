@@ -6,7 +6,9 @@ import re
 
 from ave.process_runner import run
 
-SCENE_THRESHOLD = 0.32
+SCENE_THRESHOLD = 0.15     # scored on the creator's own renders, where the storyboard says where every cut is:
+                           # 0.32 found 68% of cuts (references looked slower than they are); 0.15 finds 96%
+                           # (101/105, the misses same-clip punch-ins) with 3 false cuts in 5 videos
 
 
 def scene_cut_times(path, threshold=SCENE_THRESHOLD):
@@ -57,3 +59,42 @@ def saturation_and_brightness(image_paths):
         sat.append(hsv[:, 1].mean())
         val.append(hsv[:, 2].mean())
     return (float(np.mean(sat)), float(np.mean(val))) if sat else (None, None)
+
+
+HOOK_WINDOWS = (15, 30)
+
+
+def pacing_profile(cut_times, duration):
+    """How a video is paced: typical shot length and its spread, how fast it opens, and pace by thirds."""
+    import numpy as np
+    bounds = [0.0] + sorted(t for t in cut_times if 0 < t < duration) + [duration]
+    lengths = np.array([b - a for a, b in zip(bounds, bounds[1:]) if b - a > 0.05])
+    if not len(lengths):
+        return {}
+    thirds = []
+    for k in range(3):
+        a, b = duration * k / 3, duration * (k + 1) / 3
+        thirds.append(round(sum(1 for t in cut_times if a <= t < b) / max((b - a) / 60, 1e-9), 1))
+    return {"median_shot_sec": round(float(np.median(lengths)), 2),
+            "shot_p10_sec": round(float(np.percentile(lengths, 10)), 2),
+            "shot_p90_sec": round(float(np.percentile(lengths, 90)), 2),
+            **{f"cuts_first_{w}s": sum(1 for t in cut_times if t < w) for w in HOOK_WINDOWS if duration > w},
+            "cuts_per_min_by_third": thirds}
+
+
+def music_cut_share(cut_times, beats, duration, frames=1, fps=30):
+    """Share of cuts within `frames` frames of the music's beat grid, and the share random cuts would get.
+
+    Measured against whole beats: half-beats are there so `ave beats` can always reach a point, but as a
+    yardstick they make the grid so dense that random cuts score ~50% at 116 BPM with a 2-frame window.
+    Without the chance figure a number like 40% means nothing.
+    frames=1 for a storyboard (beats from the clean music file); 2 for a finished video, where beats are
+    tracked in the mix: under background sound an onset rises later, so they're only good to ~+-40 ms."""
+    from ave.render.beat_snap import nearest_beat
+    if not beats or not cut_times:
+        return None
+    grid, kind = sorted(beats), "beat"
+    reach = frames / fps + 1e-6
+    share = float(sum(abs(nearest_beat(t, grid) - t) <= reach for t in cut_times) / len(cut_times))
+    chance = min(1.0, len([g for g in grid if g <= duration]) * 2 * reach / max(duration, 1e-9))
+    return {"share": round(share, 2), "chance": round(chance, 2), "grid": kind}
