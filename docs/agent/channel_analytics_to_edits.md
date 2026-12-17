@@ -9,6 +9,7 @@ with your studio tools; YouTube's own guidance is in `docs/agent/youtube_princip
 | `growth_brief` | read first: what the channel's breakout videos share, the findings tied to growth, recent niche outliers |
 | `channel_insights` | the channel's usual results (baselines), findings by trait with confidence, every video's numbers and traits |
 | `video_report` | one video: weak stretches (where viewers left faster than for similar videos) with their shots, the hook's result, CTR, traffic, search terms |
+| `platform_report` | how well the studio itself is working over a period (throughput, growth of studio-made videos against the manual baseline, AI usage and ways to cut it, reliability, approval waits, experiment ideas), optionally against the period before or for one project; every figure measured, calculated or unavailable, with n |
 | `retention_lessons` | across the creator's studio-made videos: which kinds of shot keep turning up in weak stretches, and which shots of this storyboard match (with the fix) |
 | `niche_research` | recent videos on a topic that beat their channel's size (limited daily budget, cached a day) |
 | `trending_music` | YouTube's chart of popular music in a region (a starting point for a short's sound) |

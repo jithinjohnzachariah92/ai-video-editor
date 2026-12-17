@@ -94,6 +94,13 @@ def framing_problems(faces, width, height):
     return sorted(set(problems))
 
 
+FACE_CODES = {
+    "a face fills the whole frame (too close to read)": "face_too_close",
+    "a face's eyes are at the very top of the frame: the head is cut off": "face_cut_top",
+    "a face is half out of the frame at the side": "face_half_out",
+}
+
+
 def face_findings(frames):
     """frames: [(seconds, PIL image)] of the render. Findings for frames where a face is cut off."""
     if model_path() is None:
@@ -101,6 +108,6 @@ def face_findings(frames):
     findings = []
     for seconds, image in frames:
         for problem in framing_problems(detect_faces(image), *image.size):
-            findings.append({"level": "warn", "where": f"{seconds:.1f}s", "problem": problem,
+            findings.append({"level": "warn", "code": FACE_CODES[problem], "where": f"{seconds:.1f}s", "problem": problem,
                              "suggestion": "re-frame that shot: lower crop_y or less zoom (or pick another moment)", "command": None})
     return findings

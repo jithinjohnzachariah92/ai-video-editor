@@ -76,6 +76,13 @@ export const agentTurns = sqliteTable("agent_turns", {
   planWindowPercent: real("plan_window_percent"),
   planWindow: text("plan_window"),
   planWindowResetsAt: text("plan_window_resets_at"),
+  /**
+   * What the SDK says about the window in practice: its percent (above) is optional and has never arrived, so the
+   * status is the headroom signal - allowed (below the warning threshold), allowed_warning (past `threshold` %),
+   * rejected (limit hit).
+   */
+  planWindowStatus: text("plan_window_status", { enum: ["allowed", "allowed_warning", "rejected"] }),
+  planWindowThreshold: real("plan_window_threshold"),
   /** Continuing a turn the plan limit stopped, at limitResetsAt (agent/limitResume.ts): scheduled · done · cancelled. */
   autoResume: text("auto_resume", { enum: ["scheduled", "done", "cancelled"] }),
 }, (t) => [index("agent_turns_project_idx").on(t.projectId)]);

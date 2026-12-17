@@ -46,7 +46,10 @@ export const UsageCard = ({ usage, shortCount, window }: { usage: VideoUsage; sh
     {window && (
       <p className="muted small">
         {WINDOW_NAMES[window.window] ?? window.window}:{" "}
-        {window.status === "rejected" ? "limit reached" : window.percent === null ? "in use" : `${window.percent}% used`}
+        {window.status === "rejected" ? "limit reached"
+          : window.percent !== null ? `${window.percent}% used`
+          : window.status === "allowed_warning" ? (window.threshold !== null ? `past ${window.threshold}%` : "past the warning level")
+          : "below the warning level"}
         {window.resetsAt ? `, resets at ${clockTime(window.resetsAt)}` : ""}
       </p>
     )}

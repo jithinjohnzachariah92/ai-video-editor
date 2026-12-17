@@ -61,10 +61,12 @@ export const videoUsage = (db: StudioDb, names: string[]): VideoUsage => {
 export const currentPlanWindow = (db: StudioDb, now: Date = new Date()): PlanWindowReading | null => {
   const row = db.select({
     window: agentTurns.planWindow, percent: agentTurns.planWindowPercent, resetsAt: agentTurns.planWindowResetsAt,
-    limitHit: agentTurns.limitHit,
+    limitHit: agentTurns.limitHit, status: agentTurns.planWindowStatus, threshold: agentTurns.planWindowThreshold,
   }).from(agentTurns)
     .where(and(isNotNull(agentTurns.planWindowResetsAt), gt(agentTurns.planWindowResetsAt, now.toISOString())))
     .orderBy(desc(agentTurns.id)).get();
   if (!row?.window || !row.resetsAt) return null;
-  return { window: row.window, percent: row.percent, resetsAt: row.resetsAt, status: row.limitHit ? "rejected" : "allowed" };
+  // rows before 17 Dec 2026 have no stored status: the limit flag is all they say
+  const status = row.status ?? (row.limitHit ? "rejected" : "allowed");
+  return { window: row.window, percent: row.percent, threshold: row.threshold, resetsAt: row.resetsAt, status };
 };

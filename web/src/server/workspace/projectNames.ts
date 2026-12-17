@@ -23,11 +23,17 @@ export const assertProjectName = (name: string): string => {
  */
 export const IDEAS_SPACE = "_ideas";
 
+/**
+ * The Platform space: the chat on the Platform page, for reviewing how well the studio itself is working
+ * (throughput, reliability, AI usage, growth) and what to try next. Stored in projects/_platform/.
+ */
+export const PLATFORM_SPACE = "_platform";
+
 /** Conversations that belong to no project. */
-export const SPACES: ReadonlySet<string> = new Set([IDEAS_SPACE]);
+export const SPACES: ReadonlySet<string> = new Set([IDEAS_SPACE, PLATFORM_SPACE]);
 
 export const conversationKind = (name: string): "project" | "space" => (SPACES.has(name) ? "space" : "project");
 
-/** A project name, or the Ideas space: anything that can hold an agent conversation. */
+/** A project name, or a space (Ideas, Platform): anything that can hold an agent conversation. */
 export const assertConversationName = (name: string): string =>
   SPACES.has(name) ? name : assertProjectName(name);

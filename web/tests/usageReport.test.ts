@@ -35,7 +35,13 @@ describe("usage per video", () => {
     turn("lights", { planWindow: "five_hour", planWindowPercent: 40, planWindowResetsAt: "2026-12-06T15:00:00.000Z" });
     turn("lights", { planWindow: "five_hour", planWindowPercent: 62, planWindowResetsAt: "2026-12-06T15:00:00.000Z" });
     expect(currentPlanWindow(db, new Date("2026-12-06T14:00:00Z")))
-      .toEqual({ window: "five_hour", percent: 62, resetsAt: "2026-12-06T15:00:00.000Z", status: "allowed" });
+      .toEqual({ window: "five_hour", percent: 62, threshold: null, resetsAt: "2026-12-06T15:00:00.000Z", status: "allowed" });
     expect(currentPlanWindow(db, new Date("2026-12-06T15:30:00Z"))).toBeNull();
+  });
+
+  it("uses the stored status and threshold when the SDK sent no percentage", () => {
+    turn("lights", { planWindow: "seven_day", planWindowStatus: "allowed_warning", planWindowThreshold: 75, planWindowResetsAt: "2026-12-20T00:00:00.000Z" });
+    expect(currentPlanWindow(db, new Date("2026-12-17T12:00:00Z")))
+      .toEqual({ window: "seven_day", percent: null, threshold: 75, resetsAt: "2026-12-20T00:00:00.000Z", status: "allowed_warning" });
   });
 });
