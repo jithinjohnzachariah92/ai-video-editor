@@ -89,3 +89,27 @@ class AudioAndPicture(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FindingCodes(unittest.TestCase):
+    """Every finding names its kind with a stable code, so the platform dashboard can tell when a later check of the
+    same video no longer reports it (resolved). The wording can change; the code must not."""
+
+    def test_audio_and_black_findings(self):
+        from ave.analysis.render_checks import audio_findings, black_findings
+        codes = {f["code"] for f in audio_findings(-20, -0.2, -14) + black_findings([(10.0, 12.0)], 60)}
+        self.assertEqual(codes, {"loudness_off", "true_peak", "black_gap"})
+
+    def test_face_problems_all_have_codes(self):
+        import inspect
+        from ave.analysis import face_check
+        source = inspect.getsource(face_check.framing_problems)
+        for problem in face_check.FACE_CODES:        # every problem framing_problems can report has a code
+            self.assertIn(problem, source)
+        self.assertEqual(set(face_check.FACE_CODES.values()), {"face_too_close", "face_cut_top", "face_half_out"})
+
+    def test_caption_findings(self):
+        from ave.talking.caption_check import caption_findings
+        words = [{"word": "hello"}] * 3
+        codes = {f["code"] for f in caption_findings("c.mov", words, [[0, 30]], "ml")}
+        self.assertTrue(codes <= {"caption_translated", "caption_missing_words"} and codes)

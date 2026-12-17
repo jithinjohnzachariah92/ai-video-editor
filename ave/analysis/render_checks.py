@@ -130,20 +130,20 @@ def text_findings(storyboard, style):
             safe_right = width * (1 - SHORTS_UI["right"])
             if bottom > ui_bottom:
                 y_ok = math.floor((ui_bottom - (bottom - top) / 2) / height * 100)
-                findings.append(_finding("fix", place, f'"{quote}" ({role}) sits under the Shorts player\'s title and subscribe area',
+                findings.append(_finding("fix", place, "text_under_player_bottom", f'"{quote}" ({role}) sits under the Shorts player\'s title and subscribe area',
                                          f"move it up to y={y_ok} or less", fix_target and f"bin/ave storyboard <p> set {fix_target}.y={y_ok}"))
             elif top < ui_top:
                 y_ok = math.ceil((ui_top + (bottom - top) / 2) / height * 100)
-                findings.append(_finding("fix", place, f'"{quote}" ({role}) sits under the Shorts player\'s top bar',
+                findings.append(_finding("fix", place, "text_under_player_top", f'"{quote}" ({role}) sits under the Shorts player\'s top bar',
                                          f"move it down to y={y_ok} or more", fix_target and f"bin/ave storyboard <p> set {fix_target}.y={y_ok}"))
             if right > safe_right and bottom > height * SHORTS_UI["right_from"] and top < ui_bottom:
-                findings.append(_finding("warn", place, f'"{quote}" ({role}) is wide enough to run under the like/comment buttons on the right',
+                findings.append(_finding("warn", place, "text_under_player_right", f'"{quote}" ({role}) is wide enough to run under the like/comment buttons on the right',
                                          "shorten it, or break it into two lines", None))
         if size_pct < minimum:
-            findings.append(_finding("warn", place, f'"{quote}" ({role}) is {size_pct:g}% of the frame: small to read on a phone',
+            findings.append(_finding("warn", place, "text_too_small", f'"{quote}" ({role}) is {size_pct:g}% of the frame: small to read on a phone',
                                      f"use {minimum:g}% or more for the style's {role} (styles/<style>.json, \"{role}\".size)", None))
         if left < 0 or right > width:
-            findings.append(_finding("fix", place, f'"{quote}" ({role}) is wider than the frame', "shorten it", None))
+            findings.append(_finding("fix", place, "text_too_wide", f'"{quote}" ({role}) is wider than the frame', "shorten it", None))
     return findings
 
 
@@ -151,11 +151,11 @@ def audio_findings(loudness_lufs, true_peak_dbfs, target_lufs):
     findings = []
     if loudness_lufs is not None and target_lufs is not None and abs(loudness_lufs - target_lufs) > LOUDNESS_TOLERANCE_LU:
         direction = "quieter" if loudness_lufs < target_lufs else "louder"
-        findings.append({"level": "warn", "where": "whole video",
+        findings.append({"level": "warn", "code": "loudness_off", "where": "whole video",
                          "problem": f"loudness {loudness_lufs:g} LUFS is {abs(loudness_lufs - target_lufs):.1f} LU {direction} than the target {target_lufs:g}",
                          "suggestion": "re-render; if it persists, check audio.target_lufs and per-shot audio_db", "command": None})
     if true_peak_dbfs is not None and true_peak_dbfs > MAX_TRUE_PEAK_DBFS:
-        findings.append({"level": "fix", "where": "whole video",
+        findings.append({"level": "fix", "code": "true_peak", "where": "whole video",
                          "problem": f"true peak {true_peak_dbfs:g} dBFS: likely to clip after YouTube's encoding",
                          "suggestion": f"keep peaks at {MAX_TRUE_PEAK_DBFS:g} dBFS or lower (lower the loudest shot's audio_db)", "command": None})
     return findings
@@ -169,12 +169,12 @@ def black_findings(intervals, duration):
             continue
         if start <= EDGE_SECONDS or end >= duration - EDGE_SECONDS:
             continue
-        findings.append({"level": "fix", "where": f"{start:.1f}-{end:.1f}s",
+        findings.append({"level": "fix", "code": "black_gap", "where": f"{start:.1f}-{end:.1f}s",
                          "problem": f"{end - start:.1f}s of black picture in the middle of the video",
                          "suggestion": "check the shot at that time (bin/ave storyboard <p> show) for a missing or too-short clip",
                          "command": None})
     return findings
 
 
-def _finding(level, place, problem, suggestion, command):
-    return {"level": level, "where": _where(place), "problem": problem, "suggestion": suggestion, "command": command}
+def _finding(level, place, code, problem, suggestion, command):
+    return {"level": level, "code": code, "where": _where(place), "problem": problem, "suggestion": suggestion, "command": command}

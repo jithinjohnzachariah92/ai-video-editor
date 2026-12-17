@@ -27,8 +27,10 @@ export interface PlanWindowReading {
   /** five_hour, seven_day, ... as the SDK names the window. */
   window: string;
   status: "allowed" | "allowed_warning" | "rejected";
-  /** 0-100, or null when the SDK didn't say. */
+  /** 0-100, or null when the SDK didn't say (in practice it rarely does: status and threshold are what arrive). */
   percent: number | null;
+  /** 0-100: the warning threshold the window has passed (with status allowed_warning), or null. */
+  threshold: number | null;
   resetsAt: string | null;
 }
 
@@ -97,6 +99,7 @@ export const planWindowFrom = (info: SDKRateLimitInfo): PlanWindowReading => ({
   window: info.rateLimitType ?? "five_hour",
   status: info.status,
   percent: toPercent(info.utilization),
+  threshold: toPercent(info.surpassedThreshold),
   resetsAt: epochToIso(info.resetsAt),
 });
 

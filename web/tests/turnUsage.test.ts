@@ -40,8 +40,11 @@ describe("turn usage", () => {
 
   it("reads a rate-limit event: utilization is a fraction, the reset time epoch seconds", () => {
     expect(planWindowFrom({ status: "allowed_warning", rateLimitType: "five_hour", utilization: 0.8234, resetsAt: 1796584800 }))
-      .toEqual({ window: "five_hour", status: "allowed_warning", percent: 82.3, resetsAt: "2026-12-06T19:20:00.000Z" });
-    expect(planWindowFrom({ status: "allowed" })).toEqual({ window: "five_hour", status: "allowed", percent: null, resetsAt: null });
+      .toEqual({ window: "five_hour", status: "allowed_warning", percent: 82.3, threshold: null, resetsAt: "2026-12-06T19:20:00.000Z" });
+    // what actually arrives: no utilization, a status and the threshold it passed
+    expect(planWindowFrom({ status: "allowed_warning", rateLimitType: "seven_day", surpassedThreshold: 0.75 }))
+      .toEqual({ window: "seven_day", status: "allowed_warning", percent: null, threshold: 75, resetsAt: null });
+    expect(planWindowFrom({ status: "allowed" })).toEqual({ window: "five_hour", status: "allowed", percent: null, threshold: null, resetsAt: null });
   });
 
   it("recognises the plan-limit error and works out when it resets, in the zone it names", () => {

@@ -13,7 +13,7 @@ import type { Conversation } from "@/server/agent/conversations";
 import { playbookContext } from "@/server/agent/playbook";
 import { preApprovedStudioToolIds, STUDIO_SERVER, studioToolServer } from "@/server/agent/studioTools";
 import { mediaHome } from "@/server/workspace/paths";
-import { IDEAS_SPACE } from "@/server/workspace/projectNames";
+import { IDEAS_SPACE, PLATFORM_SPACE } from "@/server/workspace/projectNames";
 
 const REMOVED = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"] as const;
 
@@ -102,8 +102,24 @@ const youtubeContext = (project: string): string => [
   playbookContext(),
 ].join("\n");
 
+const platformContext = (): string => [
+  "You are running inside the Creator Studio web app, in the Platform chat: the creator reviews here how well the studio",
+  "itself is working - videos finished and published, growth from them, reliability, AI usage - and what to try next.",
+  "Read the figures with platform_report (a period, optionally compared with the one before, or one project). Every",
+  "figure says whether it was measured, calculated or is unavailable, with its sample size: quote figures with their n,",
+  "never round an unavailable one into a guess, and say plainly when a sample is too small to conclude anything.",
+  "To explain a figure, go to its records: platform_report with a project, video_report for one video, channel_insights",
+  "for the channel. Propose improvements as concrete, testable changes (a toolkit check, a workflow step, a session habit",
+  "that saves tokens), each tied to the figure it should move. Growth ideas become experiments only through",
+  "start_experiment, which the creator approves here; never call an untested finding a rule.",
+  `You can read the media workspace (${mediaHome()}) and the repository's docs/bugs.md (open toolkit bugs) for causes;`,
+  "you don't edit storyboards, render or upload here. For a fix in a project, tell the creator which project chat to use.",
+  playbookContext(),
+].join("\n");
+
 export const studioContext = (c: Conversation): string =>
-  c.owner === IDEAS_SPACE ? ideasContext() : c.scope === "youtube" ? youtubeContext(c.owner) : editContext(c.owner);
+  c.owner === IDEAS_SPACE ? ideasContext() : c.owner === PLATFORM_SPACE ? platformContext()
+    : c.scope === "youtube" ? youtubeContext(c.owner) : editContext(c.owner);
 
 /** File-changing tools and renders the YouTube chat must never use (Claude Code enforces these rules). */
 const YOUTUBE_DENIED = [

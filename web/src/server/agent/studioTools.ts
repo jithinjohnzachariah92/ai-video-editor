@@ -26,6 +26,8 @@ import { checkAgainstLessons, clock, type ShotSpec } from "@/lib/retention";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "@/server/workspace/paths";
+import { buildReport, compare, forProject, previousRange, projectRows, type Range } from "@/lib/platformMetrics";
+import { loadPlatformData } from "@/server/platform/platformData";
 import { getDb, type StudioDb } from "@/server/db/client";
 import { SPACES } from "@/server/workspace/projectNames";
 import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
@@ -33,7 +35,7 @@ import { accessToken, type FetchFn } from "@/server/youtube/googleAuth";
 export const STUDIO_SERVER = "studio";
 export const INSIGHT_TOOL_NAMES = ["growth_brief", "channel_insights", "video_report", "niche_research", "declare_traits", "past_thumbnails",
   "start_experiment", "stop_experiment", "trending_music", "save_sound_plan", "creator_edits", "review_creator_edit", "check_titles",
-  "retention_lessons"] as const;
+  "retention_lessons", "platform_report"] as const;
 /** Tools the creator approves in the chat each time (Allow / Deny), so they're never pre-approved. */
 export const ASK_FIRST = new Set<string>(["start_experiment"]);
 export const toolId = (name: string) => `mcp__${STUDIO_SERVER}__${name}`;
@@ -184,6 +186,31 @@ export const insightToolHandlers = (c: Conversation, deps: InsightToolDeps = def
     });
   },
 
+  platform_report: async ({ from, to, compare_previous, project }: { from?: string; to?: string; compare_previous?: boolean; project?: string }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const range: Range = { from: from ?? new Date(Date.parse(today) - 27 * 864e5).toISOString().slice(0, 10), to: to ?? today };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(range.from) || !/^\d{4}-\d{2}-\d{2}$/.test(range.to) || range.from > range.to) {
+      return text("Give from and to as YYYY-MM-DD, from on or before to.", true);
+    }
+    const all = await loadPlatformData(deps.getDb());
+    const data = project ? forProject(all, project) : all;
+    if (project && !data.projects.length) return text(`No project called ${project}.`, true);
+    const report = buildReport(data, range);
+    const changes = compare_previous ? compare(report, buildReport(data, previousRange(range))) : null;
+    return text({
+      note: "Each figure: measured (counted from a record), calculated (by the stated method) or unavailable (no record; the note says why), with n. Quote n with every figure.",
+      range, project: project ?? null,
+      sections: report.sections.map((sec) => ({
+        title: sec.title, headline: sec.headline, notes: sec.notes,
+        figures: sec.figures.map((f) => ({ id: f.id, label: f.label, value: f.display, evidence: f.evidence, n: f.n, method: f.method, source: f.source,
+          note: f.note, change: changes?.get(f.id) ? { before: changes.get(f.id)!.beforeDisplay, verdict: changes.get(f.id)!.verdict } : undefined })),
+      })),
+      token_suggestions: report.suggestions,
+      experiments: report.experiments,
+      projects: project ? undefined : projectRows(all, range),
+    });
+  },
+
   niche_research: async (q: { query: string; kind: "shorts" | "videos"; days?: number }) => {
     try {
       const result = await deps.search(deps.getDb(), { query: q.query, kind: q.kind, days: q.days ?? 90 });
@@ -312,6 +339,11 @@ export const studioToolServer = (c: Conversation): McpSdkServerConfigWithInstanc
         { youtube_id: z.string().optional(), project: z.string().optional() }, (args) => h.video_report(args)),
       tool("retention_lessons", "What the creator's own videos say about the shots where viewers left faster than for similar videos, and which shots of this project's storyboard match a lesson (with the fix). Read before proposing a storyboard.",
         { kind: z.enum(["shorts", "videos"]), project: z.string().optional() }, (args) => h.retention_lessons(args)),
+      tool("platform_report", "How well the studio itself is working over a period: throughput, video growth against the manual baseline, AI usage with ways to reduce it, reliability (renders, cache, checks, uploads, approval waits) and experiment ideas. Every figure carries measured/calculated/unavailable and n.",
+        { from: z.string().optional().describe("YYYY-MM-DD, default 28 days ago"), to: z.string().optional().describe("YYYY-MM-DD, default today"),
+          compare_previous: z.boolean().optional().describe("also compare with the period of the same length before"),
+          project: z.string().optional().describe("narrow to one project") },
+        (args) => h.platform_report(args)),
       tool("niche_research", "What works beyond the channel: recent videos on a topic that beat their channel's size. Uses a limited daily search budget; results are cached a day.",
         { query: z.string().describe("e.g. london christmas lights walk"), kind: z.enum(["shorts", "videos"]), days: z.number().optional().describe("look back this many days (7-365, default 90)") },
         (args) => h.niche_research(args)),

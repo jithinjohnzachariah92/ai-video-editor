@@ -379,3 +379,27 @@ a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap
 .sb-field.sb-num { flex: none; width: 56px; }
 .sb-field input { width: 100%; font-size: 12px; padding: 3px 5px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; }
 .sb-head .icon-btn { width: 24px; height: 24px; font-size: 14px; }
+
+/* Platform dashboard (app/platform): figures with their evidence, period changes, drill-down */
+.platform-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.platform-controls .presets { display: flex; gap: 6px; }
+.platform-controls .preset { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: var(--muted); }
+.platform-controls .preset-active { color: inherit; border-color: currentColor; }
+.platform-controls label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.platform-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.figure-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.figure-table th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.figure-table td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.figure-table tr:last-child td { border-bottom: 0; }
+.figure-table .value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.figure-table details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.evidence { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid currentColor; }
+.evidence-measured { color: var(--ok); }
+.evidence-calculated { color: #9fd0ff; }
+.evidence-unavailable { color: var(--muted); }
+.change { font-size: 12px; white-space: nowrap; }
+.change-better { color: var(--ok); }
+.change-worse { color: var(--fail); }
+.change-same { color: var(--muted); }
+.platform-list { margin: 0; padding-left: 18px; }
+.platform-list li { margin-bottom: 8px; }

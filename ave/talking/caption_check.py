@@ -36,14 +36,14 @@ def caption_findings(clip, words, speech, language):
     findings = []
     share = script_share(words, language)
     if share is not None and share < MIN_SCRIPT_SHARE:
-        findings.append({"level": "fix", "where": clip,
+        findings.append({"level": "fix", "code": "caption_translated", "where": clip,
                          "problem": f"the transcript isn't in {language} script ({share:.0%} of letters): Whisper translated "
                                     f"instead of transcribing, so these captions would show a translation",
                          "suggestion": "re-transcribe with a larger model (ggml-large-v3-turbo), set captions_lang to the "
                                        "language you want shown, or turn captions off for this footage", "command": None})
     speaking = sum(max(0.0, b - a) for a, b in speech or [])
     if speaking >= MIN_SPEECH_SECONDS and len(words) / speaking < MIN_WORDS_PER_SPEECH_SECOND:
-        findings.append({"level": "warn", "where": clip,
+        findings.append({"level": "warn", "code": "caption_missing_words", "where": clip,
                          "problem": f"only {len(words)} words for {speaking:.0f}s of speech: the transcript is missing words",
                          "suggestion": "check the captions by eye, or re-transcribe with a larger model", "command": None})
     return findings
@@ -62,7 +62,7 @@ def storyboard_caption_findings(storyboard, words_by_clip, speech_by_clip):
         seen.add(clip)
         words = words_by_clip.get(clip)
         if words is None:
-            findings.append({"level": "warn", "where": f"shot {number} ({clip})",
+            findings.append({"level": "warn", "code": "caption_not_transcribed", "where": f"shot {number} ({clip})",
                              "problem": "not transcribed yet, so its captions can't be checked before the render",
                              "suggestion": f"bin/ave transcribe {clip} --lang {language}", "command": None})
             continue

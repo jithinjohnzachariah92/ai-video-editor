@@ -63,6 +63,8 @@ export const finishTurn = (
     planWindowPercent: usage.planWindow?.percent ?? null,
     planWindow: usage.planWindow?.window ?? null,
     planWindowResetsAt: usage.planWindow?.resetsAt ?? null,
+    planWindowStatus: usage.planWindow?.status ?? null,
+    planWindowThreshold: usage.planWindow?.threshold ?? null,
   }).where(and(eq(agentTurns.id, turnId), eq(agentTurns.status, "running"))).run();
 };
 
