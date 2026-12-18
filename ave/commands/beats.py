@@ -79,7 +79,9 @@ def run_command(args):
     updated = json.loads(path.read_text())          # the file as written, not the job's merged view
     for shot, length in zip(shots, lengths):
         if abs(length - shot.length) > 1e-9:
-            updated["shots"][shot.index]["dur"] = round(length * shot.speed, 4)
+            fitted = edits.retime_shot(updated["shots"][shot.index], shot.length, length)
+            fitted["dur"] = round(length * shot.speed, 4)
+            updated["shots"][shot.index] = fitted
     problems = edits.check(updated)
     if problems:
         raise SystemExit("beats: not saved, the snapped storyboard has problems:\n- " + "\n- ".join(problems))

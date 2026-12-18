@@ -169,12 +169,14 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
       </div>
 
       {shown.length === 0 ? <p className="empty">{q || filter !== "all" ? "Nothing matches." : EMPTY[tab]}</p> : (
+        <div className="table-scroll">
         <table className="content-table">
           <thead>
             <tr><th>Video</th><th>Stage</th><th>YouTube</th><th>Date</th><th className="num">Length</th><th className="num">Views</th><th className="num">Comments</th></tr>
           </thead>
           <tbody>{shown.map((row) => <Row key={row.project.name} row={row} tab={tab} />)}</tbody>
         </table>
+        </div>
       )}
 
       <p className="muted small footer-note">

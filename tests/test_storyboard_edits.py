@@ -82,6 +82,57 @@ class Edits(unittest.TestCase):
         self.assertTrue(any("shot 2" in p and "dur" in p for p in problems))
         self.assertTrue(any("shot 3" in p and "route map" in p for p in problems))
 
+    def test_check_catches_a_keyframe_after_the_shot_ends(self):
+        b = board()
+        b["shots"][0]["keyframes"] = [{"t": 0, "zoom": 1.06}, {"t": 2.0, "zoom": 1.16}]
+        self.assertEqual(edits.check(b), [])
+        b["shots"][0]["keyframes"][1]["t"] = 2.03
+        problems = edits.check(b)
+        self.assertTrue(any("shot 1" in p and "keyframe 2" in p and "after the shot ends" in p for p in problems), problems)
+        # a sped-up shot is judged by its on-screen length (dur 3 at 1.5x = 2 s)
+        b = board()
+        b["shots"][1]["keyframes"] = [{"t": 2.5}]
+        self.assertTrue(any("shot 2" in p and "keyframe 1" in p for p in edits.check(b)))
+
+    def test_check_judges_the_frame_exact_length_the_renderer_cuts(self):
+        # dur 3.38 at 30 fps is cut at 101 frames = 3.3667 s, so a keyframe at 3.38 fails the render
+        shot = {"clip": "a.mov", "dur": 3.38, "keyframes": [{"t": 0}, {"t": 3.38}]}
+        self.assertTrue(any("keyframe 2" in p for p in edits.check({"shots": [shot]})))
+        shot["keyframes"][1]["t"] = 3.3666
+        self.assertEqual(edits.check({"shots": [shot]}), [])
+
+    def test_a_retimed_shot_passes_check_and_the_renderer_at_any_speed(self):
+        from ave.video.keyframe_motion import _parse
+        fps = 30
+        for speed in (1, 1.5):
+            with self.subTest(speed=speed):
+                old_length, new_length = 3.4, 101 / fps          # what beat snapping hands over: whole frames
+                shot = {"clip": "a.mov", "dur": round(old_length * speed, 4), "speed": speed,
+                        "keyframes": [{"t": 0, "zoom": 1.06}, {"t": 3.4, "zoom": 1.16}],
+                        "text": [{"text": "Hook", "start": 0, "end": 3.4}, {"text": "Sub", "end": 1.7}]}
+                fitted = edits.retime_shot(shot, old_length, new_length)
+                fitted["dur"] = round(new_length * speed, 4)    # as `ave beats` writes it
+                self.assertEqual(shot["keyframes"][1]["t"], 3.4, "the input is not changed")
+                self.assertEqual(edits.check({"fps": fps, "shots": [fitted]}), [])
+                rendered_length = edits.on_screen_length(fitted, fps)
+                _parse(fitted["keyframes"], fitted, rendered_length)   # raises if the renderer would refuse it
+                self.assertLessEqual(fitted["text"][0]["end"], rendered_length)
+                self.assertAlmostEqual(fitted["text"][1]["end"], 1.7 * new_length / old_length, places=3)
+
+    def test_retime_keeps_keyframes_strictly_increasing(self):
+        from ave.video.keyframe_motion import _parse
+        shot = {"clip": "a.mov", "dur": 3.0, "keyframes": [{"t": 0}, {"t": 3.2, "zoom": 1.1}, {"t": 3.5, "zoom": 1.2}]}
+        fitted = edits.retime_shot(shot, 3.0, 2.9)
+        self.assertEqual([k["t"] for k in fitted["keyframes"]], [0, 2.9])
+        self.assertEqual(fitted["keyframes"][-1]["zoom"], 1.2, "the later keyframe's values win at the shared time")
+        _parse(fitted["keyframes"], {**fitted, "dur": 2.9}, 2.9)
+
+    def test_retime_with_no_change_returns_an_equal_copy(self):
+        shot = {"clip": "a.mov", "dur": 2, "keyframes": [{"t": 2}]}
+        fitted = edits.retime_shot(shot, 2.0, 2.0)
+        self.assertEqual(fitted, shot)
+        self.assertIsNot(fitted, shot)
+
     def test_rows_show_start_times_until_a_length_is_unknown(self):
         rows, total = edits.shot_rows(board())
         self.assertEqual([r["start"] for r in rows], ["0:00.0", "0:02.0", "0:04.0", "0:08.0"])

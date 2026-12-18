@@ -122,8 +122,22 @@ describe("agent runner", () => {
     });
     await r.sendMessage(chat, "write the storyboard");
     expect(seen.find((e) => e.kind === "approval_request")).toMatchObject({ toolName: "Write", summary: "/media/projects/x/storyboard.json" });
-    expect(seen.find((e) => e.kind === "approval_resolved")).toMatchObject({ behavior: "deny" });
+    expect(seen.find((e) => e.kind === "approval_resolved")).toMatchObject({ behavior: "deny", by: "creator" });
     expect(decision).toEqual({ behavior: "deny", message: "not now" });
+  });
+
+  it("declines a request its query left open when the query ends, so it never shows as answerable", async () => {
+    let pending: Promise<unknown> | undefined;
+    const r = runner(async function* (options) {
+      yield init();
+      pending = options.canUseTool!("Write", { file_path: "/media/x.json" }, { signal: new AbortController().signal } as never);
+      yield result(); // the run ends without anyone answering
+    });
+    await r.sendMessage(chat, "write it");
+    await expect(pending).resolves.toMatchObject({ behavior: "deny" });
+    const log = readConversation(chat);
+    expect(log.map((e) => e.kind)).toContain("approval_request");
+    expect(log.find((e) => e.kind === "approval_resolved")).toMatchObject({ behavior: "deny", by: "ended" });
   });
 
   it("refuses a second message while busy, and can be stopped", async () => {

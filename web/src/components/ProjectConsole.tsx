@@ -11,8 +11,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
+import { AgentMarkdown } from "@/components/AgentMarkdown";
 import { ActivityBar, RunBar, type TimedActivity } from "@/components/LiveStatus";
 import { conversationApi, useProjectStream, useStreamEvents } from "@/components/ProjectStream";
+import { pendingApprovals, type ApprovalRequest } from "@/lib/pendingApprovals";
 import type { RunSummary } from "@/lib/runSummary";
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
 import { SCOPE_LABELS, scopePath, type Scope } from "@/server/agent/conversations";
@@ -77,24 +79,42 @@ const ToolCall = ({ event, result }: { event: Extract<AgentUiEvent, { kind: "too
   );
 };
 
-const Approval = ({ event, resolved, onDecide }: {
-  event: Extract<AgentUiEvent, { kind: "approval_request" }>;
-  resolved?: "allow" | "deny";
-  onDecide: (id: string, behavior: "allow" | "deny") => void;
-}) => (
-  <div className={`approval ${resolved ? "approval-done" : ""}`}>
+/**
+ * A permission request as it stands in the feed. While it waits for an answer the buttons live in the
+ * pinned ApprovalCard by the message box, so the feed only points there; a request whose turn ended
+ * without an answer can no longer be answered and says so.
+ */
+type Resolution = Pick<Extract<AgentUiEvent, { kind: "approval_resolved" }>, "behavior" | "by">;
+
+const approvalTitle = (resolved: Resolution | undefined, live: boolean) => {
+  if (!resolved) return live ? "Waiting for your answer below" : "Not answered (the turn ended)";
+  if (resolved.by === "ended") return "Not answered (the run ended)";
+  return resolved.behavior === "allow" ? "Allowed" : "Declined";
+};
+
+const ApprovalRecord = ({ event, resolved, live }: { event: ApprovalRequest; resolved?: Resolution; live: boolean }) => (
+  <div className={`approval ${resolved || !live ? "approval-done" : ""}`}>
     <div className="approval-title">
-      {resolved ? (resolved === "allow" ? "Allowed" : "Declined") : "The agent asks permission"}: <strong>{event.toolName}</strong>
+      {approvalTitle(resolved, live)}:{" "}
+      <strong>{event.toolName}</strong>
     </div>
     <div className="approval-summary">{event.summary}</div>
     {event.reason && <div className="muted small">{event.reason}</div>}
     <details><summary className="muted small">details</summary><pre className="step-output">{event.detail}</pre></details>
-    {!resolved && (
-      <div className="approval-actions">
-        <button type="button" className="btn primary" onClick={() => onDecide(event.id, "allow")}>Allow</button>
-        <button type="button" className="btn" onClick={() => onDecide(event.id, "deny")}>Deny</button>
-      </div>
-    )}
+  </div>
+);
+
+/** A request that needs the creator's answer now, pinned above the message box so it can't scroll away. */
+const ApprovalCard = ({ event, onDecide }: { event: ApprovalRequest; onDecide: (id: string, behavior: "allow" | "deny") => void }) => (
+  <div className="approval-card" role="group" aria-label="Permission request">
+    <div className="approval-card-title">The agent needs your permission</div>
+    <div className="approval-card-summary">{event.summary || event.toolName}</div>
+    {event.reason && <div className="muted small">{event.reason}</div>}
+    <details><summary className="muted small">{event.toolName} details</summary><pre className="step-output">{event.detail}</pre></details>
+    <div className="approval-actions">
+      <button type="button" className="btn primary" onClick={() => onDecide(event.id, "allow")}>Allow</button>
+      <button type="button" className="btn" onClick={() => onDecide(event.id, "deny")}>Deny</button>
+    </div>
   </div>
 );
 
@@ -166,10 +186,13 @@ export const ProjectConsole = ({ initialEvents, initialBusy, emptyHint = PROJECT
   }, [events]);
 
   const decisions = useMemo(() => {
-    const map = new Map<string, "allow" | "deny">();
-    for (const e of events) if (e.kind === "approval_resolved") map.set(e.id, e.behavior);
+    const map = new Map<string, Resolution>();
+    for (const e of events) if (e.kind === "approval_resolved") map.set(e.id, { behavior: e.behavior, by: e.by });
     return map;
   }, [events]);
+
+  const pending = useMemo(() => pendingApprovals(events, busy), [events, busy]);
+  const pendingIds = useMemo(() => new Set(pending.map((p) => p.id)), [pending]);
 
   const runAction = async (action: "stop" | "resume") => {
     if (!run) return;
@@ -287,11 +310,11 @@ export const ProjectConsole = ({ initialEvents, initialBusy, emptyHint = PROJECT
                 </div>
               );
             case "assistant_text":
-              return <div key={key} className="msg msg-agent"><div className="msg-body">{event.text}</div></div>;
+              return <div key={key} className="msg msg-agent"><div className="msg-body"><AgentMarkdown text={event.text} /></div></div>;
             case "tool_call":
               return <ToolCall key={key} event={event} result={results.get(event.id)} />;
             case "approval_request":
-              return <Approval key={key} event={event} resolved={decisions.get(event.id)} onDecide={(id, b) => void decide(id, b)} />;
+              return <ApprovalRecord key={key} event={event} resolved={decisions.get(event.id)} live={pendingIds.has(event.id)} />;
             case "turn_done":
               return <div key={key} className={`turn ${event.ok ? "" : "turn-failed"}`}>{event.ok ? `Done in ${event.seconds}s` : event.error ?? "Stopped"}</div>;
             case "error":
@@ -307,7 +330,8 @@ export const ProjectConsole = ({ initialEvents, initialBusy, emptyHint = PROJECT
 
       {error && <div className="banner error-banner">{error}</div>}
 
-      <ActivityBar current={activity} busy={busy} />
+      {pending.map((request) => <ApprovalCard key={request.id} event={request} onDecide={(id, b) => void decide(id, b)} />)}
+      {pending.length === 0 && <ActivityBar current={activity} busy={busy} />}
       <div className="quick">
         {quickReplies.map((q) => (
           <button key={q.label} type="button" className="chip" disabled={busy} onClick={() => (q.fill ? setDraft(q.text) : void send(q.text))}>{q.label}</button>

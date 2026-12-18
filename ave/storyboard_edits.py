@@ -9,6 +9,7 @@ Shot numbers are 1-based everywhere a person or the agent sees them, as in the s
 """
 import copy
 import json
+import math
 
 
 class StoryboardEditError(ValueError):
@@ -189,12 +190,60 @@ def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+DEFAULT_FPS = 30
+
+
+def on_screen_length(shot, fps=DEFAULT_FPS):
+    """Seconds a shot plays on screen, in whole frames exactly as the timeline cuts it (render/timeline.py),
+    or None when it has no "dur" and plays to the end of its clip."""
+    dur, speed = shot.get("dur"), shot.get("speed", 1)
+    if not (_number(dur) and _number(speed) and dur > 0 and speed > 0):
+        return None
+    return max(1, round(float(dur) / float(speed) * fps)) / fps
+
+
+def _floor4(seconds):
+    """Rounded down to 4 decimals, so a time written to the storyboard never lands past the frame it was cut at."""
+    return math.floor(seconds * 10_000) / 10_000
+
+
+def retime_shot(shot, old_length, new_length):
+    """A copy of the shot with its keyframe times and text start/end scaled to a new on-screen length.
+
+    Anything that changes a shot's length (beat snapping, trimming to frames) calls this, so a camera move
+    or a title that ended with the shot still ends with it. Times are capped at the new length, rounded
+    down, and keyframes stay strictly increasing (two that land on the same time keep the later one's
+    values), so the result is always one the renderer accepts.
+    """
+    if not (old_length and new_length) or abs(old_length - new_length) < 1e-9:
+        return copy.deepcopy(shot)
+    ratio, cap = new_length / old_length, _floor4(new_length)
+    fitted = copy.deepcopy(shot)
+    if isinstance(fitted.get("keyframes"), list):
+        kept = []
+        for key in fitted["keyframes"]:
+            if isinstance(key, dict) and _number(key.get("t")):
+                key["t"] = min(_floor4(key["t"] * ratio), cap)
+                if kept and _number(kept[-1].get("t")) and key["t"] <= kept[-1]["t"]:
+                    key["t"] = kept[-1]["t"]
+                    kept[-1] = key
+                    continue
+            kept.append(key)
+        fitted["keyframes"] = kept
+    for item in fitted.get("text") or []:
+        for field in ("start", "end"):
+            if isinstance(item, dict) and _number(item.get(field)):
+                item[field] = min(_floor4(item[field] * ratio), cap)
+    return fitted
+
+
 def check(storyboard):
     """Problems a render would trip on, as messages naming the shot (1-based). Empty list = fine."""
     problems = []
     shots = storyboard.get("shots")
     if not isinstance(shots, list) or not shots:
         return ["the storyboard needs a non-empty \"shots\" list"]
+    fps = int(storyboard["fps"]) if _number(storyboard.get("fps")) else DEFAULT_FPS  # as render/storyboard_job.py reads it
     for number, shot in enumerate(shots, start=1):
         if not isinstance(shot, dict):
             problems.append(f"shot {number} isn't an object")
@@ -218,6 +267,13 @@ def check(storyboard):
         text = shot.get("text", [])
         if not isinstance(text, list) or any(not isinstance(t, dict) or not isinstance(t.get("text"), str) for t in text):
             problems.append(f"shot {number}: \"text\" must be a list of {{\"text\": ...}} items")
+        length = on_screen_length(shot, fps)
+        keyframes = shot.get("keyframes")
+        if length is not None and isinstance(keyframes, list):
+            for i, key in enumerate(keyframes, start=1):
+                if isinstance(key, dict) and _number(key.get("t")) and key["t"] > length + 1e-6:
+                    problems.append(f"shot {number}: keyframe {i} at t={key['t']:g}s is after the shot ends "
+                                    f"({length:.2f}s); move it, or make the shot longer")
     for chapter in storyboard.get("chapters") or []:
         if isinstance(chapter, dict) and isinstance(chapter.get("shot"), int) and not 0 <= chapter["shot"] < len(shots):
             problems.append(f"chapter \"{chapter.get('title', '?')}\" points at shot index {chapter['shot']}, which doesn't exist")

@@ -39,7 +39,8 @@ export type AgentUiEvent = Base & (
   | { kind: "tool_call"; id: string; name: string; summary: string }
   | { kind: "tool_result"; id: string; ok: boolean; preview: string }
   | { kind: "approval_request"; id: string; toolName: string; summary: string; detail: string; reason?: string }
-  | { kind: "approval_resolved"; id: string; behavior: "allow" | "deny" }
+  /** `by: "ended"`: the run ended or was stopped before the creator answered (absent in older logs = the creator). */
+  | { kind: "approval_resolved"; id: string; behavior: "allow" | "deny"; by?: "creator" | "ended" }
   | { kind: "session"; sessionId: string; model: string; credential: string }
   | { kind: "turn_done"; ok: boolean; seconds: number; turns: number; error?: string }
   | { kind: "status"; busy: boolean }

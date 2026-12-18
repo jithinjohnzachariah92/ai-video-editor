@@ -17,7 +17,7 @@ export const agentLogLine = (event: AgentUiEvent): string | null => {
     case "tool_call": return `→ ${event.name}: ${short(event.summary)}`;
     case "tool_result": return event.ok ? null : `✗ tool failed: ${short(event.preview)}`;
     case "approval_request": return `⏸ waiting for your approval in the browser: ${event.toolName} ${short(event.summary, 80)}`;
-    case "approval_resolved": return `${event.behavior === "allow" ? "allowed" : "denied"}`;
+    case "approval_resolved": return `${event.behavior === "allow" ? "allowed" : "denied"}${event.by === "ended" ? " (run ended)" : ""}`;
     case "turn_done":
       return event.ok ? `✓ done in ${Math.round(event.seconds)} s (${event.turns} turns)` : `■ ${event.error ?? "stopped"}`;
     case "error": return `✗ ${short(event.message, 200)}`;

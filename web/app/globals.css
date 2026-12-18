@@ -67,7 +67,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .chip-active { background: var(--text); color: #0f0f0f !important; border-color: var(--text) !important; }
 a.chip:hover { text-decoration: none; }
 
-/* the Content table */
+/* the Content table: scrolls inside its own box on narrow windows instead of pushing the page sideways */
+.table-scroll { overflow-x: auto; }
 .content-table { width: 100%; border-collapse: collapse; }
 .content-table th { text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .content-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
@@ -106,7 +107,7 @@ a.chip:hover { text-decoration: none; }
 
 
 
-.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; margin-left: 4px; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; margin-left: 4px; white-space: nowrap; }
 .badge.ok { color: var(--ok); }
 .badge.running { color: var(--run); }
 .badge.failed { color: var(--fail); }
@@ -244,7 +245,7 @@ h3.small { margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em
 .footer-note { margin-top: 32px; }
 .empty.small { padding: 12px 0; }
 
-.approval { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.publish-approval { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .purpose-control { margin-left: 8px; }
 details.card > summary { cursor: pointer; list-style: none; }
 details.card > summary::-webkit-details-marker { display: none; }
@@ -403,3 +404,24 @@ a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap
 .change-same { color: var(--muted); }
 .platform-list { margin: 0; padding-left: 18px; }
 .platform-list li { margin-bottom: 8px; }
+
+/* the agent's replies, rendered from Markdown (components/AgentMarkdown.tsx) */
+.msg-agent .msg-body { white-space: normal; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol { margin: 0 0 8px; }
+.md ul, .md ol { padding-left: 20px; }
+.md li { margin: 2px 0; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 14px; font-weight: 600; margin: 12px 0 6px; }
+.md code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: rgba(255,255,255,0.07); padding: 1px 4px; border-radius: 4px; }
+.md pre { background: #111; padding: 8px 10px; border-radius: 6px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md-table { overflow-x: auto; margin: 6px 0 10px; }
+.md table { border-collapse: collapse; font-size: 13px; }
+.md th, .md td { border-bottom: 1px solid var(--line); padding: 4px 10px 4px 0; text-align: left; vertical-align: top; }
+.md th { color: var(--muted); font-weight: 500; }
+
+/* a permission request waiting for the creator, pinned above the message box (ProjectConsole) */
+.approval-card { margin: 8px 14px 0; border: 1px solid #f5b942; background: #2a2212; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.approval-card-title { font-weight: 600; color: #f5c76a; }
+.approval-card-summary { margin: 4px 0 6px; line-height: 1.4; }

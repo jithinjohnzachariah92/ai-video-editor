@@ -35,7 +35,7 @@ export const ApprovalControl = ({ project, runId, approved, canApprove }: {
   const { busy, error, run } = useAction();
   const url = `/api/projects/${encodeURIComponent(project)}/approval`;
   return (
-    <div className="approval">
+    <div className="publish-approval">
       {approved ? (
         <>
           <span className="badge stage-ready">approved for YouTube</span>

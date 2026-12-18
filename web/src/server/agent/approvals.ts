@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 
 import { conversationKey, SCOPES, type Scope } from "@/server/agent/conversations";
 
-export type Decision = { behavior: "allow" } | { behavior: "deny"; message: string };
+/** `ended`: nobody answered; the turn was stopped or the run ended first (not the creator saying no). */
+export type Decision = { behavior: "allow" } | { behavior: "deny"; message: string; ended?: true };
 
 interface Pending {
   id: string;
@@ -24,7 +25,7 @@ export const requestApproval = (project: string, signal?: AbortSignal): { id: st
   const decision = new Promise<Decision>((resolve) => {
     pending.set(id, { id, project, resolve });
     signal?.addEventListener("abort", () => {
-      if (pending.delete(id)) resolve({ behavior: "deny", message: "The turn was stopped." });
+      if (pending.delete(id)) resolve({ behavior: "deny", message: "The turn was stopped.", ended: true });
     }, { once: true });
   });
   return { id, decision };
@@ -37,6 +38,22 @@ export const resolveApproval = (project: string, id: string, decision: Decision)
   pending.delete(id);
   entry.resolve(decision);
   return true;
+};
+
+/**
+ * Decline every request still open for a conversation. Called when an SDK query ends (finished, failed or
+ * dropped before a retry): nothing can act on its requests any more, so each settles as declined, its
+ * permission prompt records `approval_resolved`, and the studio never shows a dead request as live.
+ */
+export const cancelApprovals = (project: string, message: string): number => {
+  let cancelled = 0;
+  for (const entry of [...pending.values()]) {
+    if (entry.project !== project) continue;
+    pending.delete(entry.id);
+    entry.resolve({ behavior: "deny", message, ended: true });
+    cancelled += 1;
+  }
+  return cancelled;
 };
 
 export const pendingFor = (project: string): string[] =>

@@ -233,7 +233,7 @@ export const YouTubeCard = (props: Props) => {
       {props.problems.length > 0 && <ul className="blockers">{props.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
 
       {!done && (
-        <div className="approval">
+        <div className="publish-approval">
           {props.packageApproved ? (
             <>
               <span className="badge stage-ready">package approved</span>
