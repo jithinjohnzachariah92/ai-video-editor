@@ -66,6 +66,38 @@ class CommandTests(unittest.TestCase):
             saved = json.loads((out / "ideas.json").read_text())["ideas"][0]
             self.assertEqual((saved["title"], saved["pitch"]), ("Mum's \"best\" day", "It's cosy; $HOME `x`"))
 
+    def test_new_project_points_at_its_footage_folder_by_its_real_name(self):
+        import argparse
+        import os
+        import tempfile
+        from types import SimpleNamespace
+        from unittest import mock
+        from ave.commands import new_project
+        from ave.project_meta import meta_path
+        read_meta = lambda project_dir: json.loads(meta_path(project_dir).read_text())
+        with tempfile.TemporaryDirectory() as d:
+            raw, projects = Path(d) / "raw footage", Path(d) / "projects"
+            for name in ("Family ", "-old clips", "lights", ".hidden"):
+                (raw / name).mkdir(parents=True)
+            os.symlink(raw / "lights", raw / "linked")
+            new = lambda name, footage: new_project.run_command(
+                SimpleNamespace(name=name, format="vertical", force=False, idea=None, footage=footage))
+            with mock.patch.object(new_project, "PROJECTS", projects), mock.patch.object(new_project, "RAW_FOOTAGE", raw):
+                new("tree", ["Family "])                         # the real folder has a trailing space
+                self.assertEqual(json.loads((projects / "tree" / "storyboard.json").read_text())["source_dir"], "raw footage/Family ")
+                self.assertEqual(read_meta(projects / "tree")["footage"], ["Family "])
+                new("both", ["lights", "Family ", "lights"])     # several: recorded, no single source folder
+                self.assertEqual(read_meta(projects / "both")["footage"], ["lights", "Family "])
+                self.assertEqual(json.loads((projects / "both" / "storyboard.json").read_text())["source_dir"], "raw footage")
+                for bad in ("Family", "../secrets", "a/b", "..", "", ".hidden", "linked"):
+                    with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                        new(f"bad{len(bad)}", [bad])
+                    self.assertFalse((projects / f"bad{len(bad)}").exists(), "a refused folder creates no project")
+            # a name starting with "-" reaches the command when passed as --footage=<name>
+            parser = argparse.ArgumentParser()
+            new_project.add_parser(parser.add_subparsers())
+            self.assertEqual(parser.parse_args(["new", "x", "--footage=-old clips"]).footage, ["-old clips"])
+
     def test_new_project_records_its_idea(self):
         from types import SimpleNamespace
         from unittest import mock

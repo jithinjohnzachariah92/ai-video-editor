@@ -17,10 +17,11 @@ import { conversation } from "@/server/agent/conversations";
 import { readConversation } from "@/server/agent/conversationLog";
 import { getDb } from "@/server/db/client";
 import { toMediaUrl } from "@/server/media/mediaFiles";
-import { approvedRunId } from "@/server/publishing/publishApproval";
+import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
 import { paths } from "@/server/workspace/paths";
 import { isValidProjectName } from "@/server/workspace/projectNames";
-import { stageOf, uploadedRunOf } from "@/server/workspace/projectStages";
+import { liveStateOf, stageOf, statusOf, uploadedRunOf } from "@/server/workspace/projectStages";
+import { youTubeQuickReplies } from "@/lib/quickReplies";
 import { loadProject } from "@/server/workspace/projects";
 import { readPackage, thumbnailOptions } from "@/server/youtube/packageFiles";
 import { projectReadiness } from "@/server/youtube/projectReadiness";
@@ -38,12 +39,6 @@ const YOUTUBE_HINT = (
     stay in the project chat.
   </>
 );
-
-const YOUTUBE_REPLIES = [
-  { label: "Prepare the package", text: "Prepare the YouTube package: thumbnail options, then the title, description, tags and the rest. Tell me what you chose and why." },
-  { label: "More thumbnail options", text: "Make three more thumbnail options from different moments, then tell me which you'd pick and why." },
-  { label: "Improve the title", text: "Suggest three alternative titles, with what each is optimised for, before changing anything." },
-];
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
@@ -65,7 +60,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
 
   const header = (
     <VideoHeader project={name} title={project.title} parent={project.parent} kind={project.kind} stage={stage.stage}
-      thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="youtube" />
+      status={statusOf(project, stage, liveStateOf(name), approvedAt(getDb(), name))} thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="youtube" />
   );
 
   if (!hasYouTubePage(stage.stage) || !project.lastRender) {
@@ -112,7 +107,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
       <ProjectStream project={name} scope="youtube">
       <div className="project-grid">
         <ProjectConsole initialEvents={readConversation(chat)} initialBusy={agentRunner().isBusy(chat)}
-          emptyHint={YOUTUBE_HINT} quickReplies={YOUTUBE_REPLIES} />
+          emptyHint={YOUTUBE_HINT} quickReplies={youTubeQuickReplies(pkg !== null)} />
         <aside className="side">
           {short && (
             <AppPostCard project={name} plan={plan} connected={readiness.connected}

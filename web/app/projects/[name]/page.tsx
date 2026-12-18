@@ -13,8 +13,9 @@ import { editConversation } from "@/server/agent/conversations";
 import { ApprovalControl, PurposeControl } from "@/components/ProjectControls";
 import { hasYouTubePage, youTubePagePath } from "@/lib/projectStage";
 import { getDb } from "@/server/db/client";
-import { approvedRunId } from "@/server/publishing/publishApproval";
-import { stageOf, uploadedRunOf } from "@/server/workspace/projectStages";
+import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
+import { liveStateOf, stageOf, statusOf, uploadedRunOf } from "@/server/workspace/projectStages";
+import { editQuickReplies } from "@/lib/quickReplies";
 import { StorageActions } from "@/components/StorageActions";
 import { UsageCard } from "@/components/UsageCard";
 import { StoryboardEditor } from "@/components/StoryboardEditor";
@@ -124,12 +125,23 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
   return (
     <div className="project">
       <VideoHeader project={name} title={project.title} parent={project.parent} kind={project.kind} stage={stage.stage}
-        thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="editor">
+        status={statusOf(project, stage, liveStateOf(name), approvedAt(getDb(), name))} thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="editor"
+        actions={project.lastRender && (
+          <>
+            <ApprovalControl project={name} runId={project.lastRender.runId} approved={stage.stage === "ready"} canApprove={stage.canApprove} />
+            {hasYouTubePage(stage.stage) && (
+              <Link className="btn primary" href={youTubePagePath(name)}>
+                {stage.stage === "uploaded" ? "Open its YouTube page" : "Publish to YouTube"}
+              </Link>
+            )}
+          </>
+        )}>
         <PurposeControl project={name} purpose={project.purpose} />
       </VideoHeader>
       <ProjectStream project={name}>
       <div className="project-grid">
-        <ProjectConsole initialEvents={readConversation(editConversation(name))} initialBusy={agentRunner().isBusy(editConversation(name))} />
+        <ProjectConsole initialEvents={readConversation(editConversation(name))} initialBusy={agentRunner().isBusy(editConversation(name))}
+          quickReplies={editQuickReplies(stage, shots.length > 0)} />
         <aside className="side">
           <div className="card">
             <h2>Final render</h2>
@@ -151,12 +163,6 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
               <>
                 {stage.notes.includes("edited_since_render") && <p className="muted small">The storyboard changed after this render: render again to approve.</p>}
                 {stage.notes.includes("approval_outdated") && <p className="muted small">You approved an earlier render; this one needs approving.</p>}
-                <ApprovalControl project={name} runId={project.lastRender.runId} approved={stage.stage === "ready"} canApprove={stage.canApprove} />
-                {hasYouTubePage(stage.stage) && (
-                  <Link className="btn primary" href={youTubePagePath(name)}>
-                    {stage.stage === "uploaded" ? "Open its YouTube page" : "Publish to YouTube"}
-                  </Link>
-                )}
               </>
             )}
             {chapters.length > 0 && (
@@ -175,7 +181,7 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
               <p className="muted small">Previews live in this project's working files and are cleared with them.</p>
             </details>
           )}
-          {project.kind === "video" && (project.hasRoute || shorts.length > 0) && (
+          {!project.parent && (project.hasRoute || shorts.length > 0) && (
             <ShortsCard project={project} shorts={shorts} proposals={proposals} />
           )}
           <div className="card">

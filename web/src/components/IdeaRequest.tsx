@@ -2,24 +2,15 @@
 
 import { useState } from "react";
 
+import { FootagePicker, type FootageChoice } from "@/components/FootagePicker";
 import { suggestMessage } from "@/lib/ideas";
 
-interface Folder {
-  name: string;
-  clips: number;
-  size: string;
-  scanned: boolean;
-}
-
 /** Choose footage folders, optionally describe your own vision, and ask the Ideas agent for suggestions. */
-export const IdeaRequest = ({ space, folders }: { space: string; folders: Folder[] }) => {
+export const IdeaRequest = ({ space, folders }: { space: string; folders: FootageChoice[] }) => {
   const [chosen, setChosen] = useState<string[]>(folders.length === 1 ? [folders[0].name] : []);
   const [vision, setVision] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
-
-  const toggle = (name: string) =>
-    setChosen((current) => (current.includes(name) ? current.filter((n) => n !== name) : [...current, name]));
 
   const send = async () => {
     setState("sending");
@@ -45,18 +36,7 @@ export const IdeaRequest = ({ space, folders }: { space: string; folders: Folder
 
   return (
     <div className="idea-request">
-      <span className="field-label">Footage</span>
-      <ul className="folders">
-        {folders.map((f) => (
-          <li key={f.name}>
-            <label>
-              <input type="checkbox" checked={chosen.includes(f.name)} onChange={() => toggle(f.name)} />
-              <strong>{f.name}</strong>
-              <span className="muted small"> · {f.clips} clips · {f.size}{f.scanned ? "" : " · not scanned yet (first look takes longer)"}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
+      <FootagePicker folders={folders} chosen={chosen} onChange={setChosen} />
       <label className="field">
         <span className="field-label">Your vision or plan (optional)</span>
         <textarea rows={3} value={vision} onChange={(e) => setVision(e.target.value)}

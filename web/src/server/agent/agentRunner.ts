@@ -13,7 +13,7 @@ import { now, isSubscriptionCredential, summarizeToolInput, toUiEvents, type Age
 import { logAgentEvent } from "@/server/agent/agentLog";
 import { agentEnv, READ_ONLY_TOOLS, scopeProfile } from "@/server/agent/agentEnvironment";
 import { conversationKey, projectChannel, SCOPES, type Conversation } from "@/server/agent/conversations";
-import { requestApproval, waitingScopes } from "@/server/agent/approvals";
+import { cancelApprovals, requestApproval, waitingScopes } from "@/server/agent/approvals";
 import { appendConversation } from "@/server/agent/conversationLog";
 import { publish } from "@/server/agent/eventBus";
 import { createActivityTracker } from "@/server/agent/agentActivity";
@@ -104,7 +104,8 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     });
     announceAttention(c);
     const result = await decision;
-    emit(c, { at: now(), kind: "approval_resolved", id, behavior: result.behavior });
+    emit(c, { at: now(), kind: "approval_resolved", id, behavior: result.behavior,
+      by: result.behavior === "deny" && result.ended ? "ended" : "creator" });
     announceAttention(c);
     return result.behavior === "allow"
       ? { behavior: "allow", updatedInput: input }
@@ -156,21 +157,27 @@ export const createAgentRunner = (deps: RunnerDeps) => {
     const db = deps.getDb();
     const resume = latestSessionId(db, c);
     let outcome: { status: "done" | "failed"; error?: string } = { status: "done" };
-    for await (const message of deps.queryFn({ prompt, options: optionsFor(c, controller, resume) })) {
-      observeUsage(usage, message);
-      if (message.type === "system" && message.subtype === "init") {
-        if (!isSubscriptionCredential(message.apiKeySource)) {
-          emit(c, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
-          controller.abort();
-          return { status: "failed", error: "not on the Claude subscription" };
+    try {
+      for await (const message of deps.queryFn({ prompt, options: optionsFor(c, controller, resume) })) {
+        observeUsage(usage, message);
+        if (message.type === "system" && message.subtype === "init") {
+          if (!isSubscriptionCredential(message.apiKeySource)) {
+            emit(c, { at: now(), kind: "error", message: `${NOT_ON_SUBSCRIPTION} (credential: ${message.apiKeySource})` });
+            controller.abort();
+            return { status: "failed", error: "not on the Claude subscription" };
+          }
+          recordSession(db, c, message.session_id);
+          setTurnSession(db, turnId, message.session_id);
         }
-        recordSession(db, c, message.session_id);
-        setTurnSession(db, turnId, message.session_id);
+        for (const event of toUiEvents(message)) {
+          if (event.kind === "turn_done" && !event.ok) outcome = { status: "failed", error: event.error };
+          emit(c, event);
+        }
       }
-      for (const event of toUiEvents(message)) {
-        if (event.kind === "turn_done" && !event.ok) outcome = { status: "failed", error: event.error };
-        emit(c, event);
-      }
+    } finally {
+      // A query's permission requests can't outlive it: one that ended (or dropped before a retry) declines
+      // whatever it left open, so no request from a dead attempt is ever shown as answerable.
+      cancelApprovals(conversationKey(c), "The agent's run ended before you answered.");
     }
     return outcome;
   };

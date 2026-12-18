@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { latestRun, parseRunEvents, summarizeRun } from "@/server/events/runEvents";
+import { latestRun, latestRunWhere, parseRunEvents, summarizeRun } from "@/server/events/runEvents";
 
 const line = (seq: number, type: string, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ ts: `2026-11-26T18:45:${String(seq).padStart(2, "0")}.000Z`, run: "r1", seq, type, ...extra });
@@ -59,5 +59,19 @@ describe("latestRun", () => {
 
   it("returns null when the folder doesn't exist", async () => {
     expect(await latestRun(join(tmpdir(), "does-not-exist-runs"))).toBeNull();
+  });
+});
+
+describe("latestRunWhere", () => {
+  it("finds the newest matching run even when other runs came after it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "runs-"));
+    writeFileSync(join(dir, "20261218T005000Z-aaaa.events.jsonl"),
+      [line(1, "run_started", { command: "render", purpose: "final" }), line(2, "run_failed", { error: "keyframe past the end" })].join("\n"));
+    writeFileSync(join(dir, "20261218T010000Z-bbbb.events.jsonl"),
+      [line(1, "run_started", { command: "render", purpose: "test" }), line(2, "run_finished", { status: "ok" })].join("\n"));
+    const finalRender = await latestRunWhere(dir, (run) => run.command === "render" && run.purpose === "final");
+    expect(finalRender).toMatchObject({ status: "failed", purpose: "final" });
+    expect(await latestRunWhere(dir, (run) => run.command === "scan")).toBeNull();
+    expect(await latestRunWhere(join(dir, "missing"), () => true)).toBeNull();
   });
 });

@@ -16,13 +16,18 @@ export type VideoFormat = (typeof FORMATS)[number];
 
 export class ProjectExists extends Error {}
 
-/** `idea`: id of the suggested idea it starts from (recorded in the storyboard, see `ave new --idea`). */
-export const createProject = async (name: string, format: VideoFormat, idea?: string): Promise<void> => {
+/**
+ * `idea`: id of the suggested idea it starts from (recorded in the storyboard, see `ave new --idea`).
+ * `footage`: the raw footage folders the project uses, by their exact names (`ave new --footage`); the caller
+ * checks they are real folders, and the toolkit checks again. Values go as `--opt=value`, so a name that
+ * starts with "-" is still read as a value.
+ */
+export const createProject = async (name: string, format: VideoFormat, idea?: string, footage: string[] = []): Promise<void> => {
   assertProjectName(name);
   if (!FORMATS.includes(format)) throw new Error(`format must be one of ${FORMATS.join(", ")}`);
   if (idea !== undefined) assertProjectName(idea); // idea ids follow the project-name rules
   try {
-    await run(join(repoRoot(), "bin", "ave"), ["new", name, "--format", format, ...(idea ? ["--idea", idea] : [])], {
+    await run(join(repoRoot(), "bin", "ave"), ["new", name, `--format=${format}`, ...(idea ? [`--idea=${idea}`] : []), ...footage.map((f) => `--footage=${f}`)], {
       cwd: repoRoot(),
       env: { ...process.env, AVE_HOME: mediaHome() },
       timeout: 30_000,

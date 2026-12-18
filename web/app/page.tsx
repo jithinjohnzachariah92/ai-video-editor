@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { EditIcon, ExternalIcon, MoreIcon, PublishIcon } from "@/components/icons";
 import { NewProjectForm } from "@/components/NewProjectForm";
+import { StatusPill } from "@/components/StatusPill";
 import { StorageActions } from "@/components/StorageActions";
 import { YouTubeCta } from "@/components/YouTubeCta";
 import {
@@ -9,10 +10,12 @@ import {
   type ContentTab, type StageFilter,
 } from "@/lib/contentTabs";
 import { compact } from "@/lib/format";
-import { hasYouTubePage, STAGE_LABELS, youTubePagePath, type Stage } from "@/lib/projectStage";
+import { hasYouTubePage, youTubePagePath } from "@/lib/projectStage";
+import { compareStatus, waitingFor } from "@/lib/projectStatus";
 import { studioUrl } from "@/lib/uploadView";
-import { scopePath } from "@/server/agent/conversations";
+import { SCOPE_LABELS, scopePath } from "@/server/agent/conversations";
 import { getDb } from "@/server/db/client";
+import { listFootageFolders } from "@/server/ideas/ideas";
 import { contentRows, type ContentRow } from "@/server/workspace/contentRows";
 import { paths } from "@/server/workspace/paths";
 import { stageProjects } from "@/server/workspace/projectStages";
@@ -24,6 +27,12 @@ export const dynamic = "force-dynamic";
 const duration = (seconds: number | null | undefined) =>
   seconds == null ? null : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
+/** A date as a number for sorting; missing or unreadable dates sort as the oldest. */
+const timeOf = (iso: string | null | undefined) => {
+  const t = iso ? Date.parse(iso) : Number.NaN;
+  return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+};
+
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const NOTE_TEXT = {
@@ -32,8 +41,19 @@ const NOTE_TEXT = {
   not_4k: "not 4K",
 } as const;
 
-/** Newest work first within a tab: what's waiting on the creator, then by date. */
-const STAGE_ORDER: Stage[] = ["rendering", "rendered", "ready", "legacy", "draft", "uploaded", "test"];
+
+/** Where the status pill leads: the chat that's waiting, the YouTube page for publishing, else the editor. */
+const statusTarget = (row: ContentRow): string =>
+  row.waiting[0] ? scopePath({ owner: row.project.name, scope: row.waiting[0] })
+    : row.status.key === "publish" || row.status.key === "youtube" ? youTubePagePath(row.project.name)
+      : `/projects/${encodeURIComponent(row.project.name)}`;
+
+const statusAriaLabel = (row: ContentRow): string => {
+  const waited = row.status.needsYou ? waitingFor(row.status.since) : null;
+  const where = row.waiting[0] ? `open the ${SCOPE_LABELS[row.waiting[0]]}`
+    : row.status.key === "publish" || row.status.key === "youtube" ? "open its YouTube page" : "open the project";
+  return `${row.status.label}${waited ? `, ${waited}` : ""}: ${where}`;
+};
 
 const Thumb = ({ row }: { row: ContentRow }) => {
   const p = row.project;
@@ -86,13 +106,12 @@ const Row = ({ row, tab }: { row: ContentRow; tab: ContentTab }) => {
         </div>
       </td>
       <td>
-        <span className={`badge stage-${row.stage.stage}`}>{STAGE_LABELS[row.stage.stage]}</span>
-        {row.waiting.map((scope) => (
-          <Link key={scope} className="badge warn-badge" href={scopePath({ owner: p.name, scope })}>
-            {scope === "youtube" ? "YouTube chat" : "chat"} needs your answer
-          </Link>
-        ))}
-        {row.stage.notes.map((n) => <div key={n} className="muted small">{NOTE_TEXT[n]}</div>)}
+        <Link className="status-link" href={statusTarget(row)} aria-label={statusAriaLabel(row)}>
+          <StatusPill status={row.status} />
+          {row.waiting.length > 0 && <span className="muted small"> in the {row.waiting.map((s) => SCOPE_LABELS[s]).join(" and ")}</span>}
+        </Link>
+        {row.stage.notes.filter((n) => !(n === "edited_since_render" && row.status.key === "edited"))
+          .map((n) => <div key={n} className="muted small">{NOTE_TEXT[n]}</div>)}
       </td>
       <td><YouTubeCta project={p.name} stage={row.stage.stage} upload={row.upload} />{!hasYouTubePage(row.stage.stage) && <span className="muted">–</span>}</td>
       <td>{row.date ? <><div>{day(row.date.iso)}</div><div className="muted small">{row.date.label}</div></> : <span className="muted">–</span>}</td>
@@ -123,7 +142,9 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const filter = parseFilter(query.stage);
-  const [projects, sharedBytes, freeBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking), freeDiskBytes()]);
+  const [projects, sharedBytes, freeBytes, footageFolders] = await Promise.all([
+    listProjects(), folderSize(paths().sharedWorking), freeDiskBytes(), query.new === "1" ? listFootageFolders() : Promise.resolve([]),
+  ]);
   let rows: ContentRow[] = [];
   let dbError: string | null = null;
   try {
@@ -138,9 +159,11 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
   // a search lands on the first tab with results, unless a tab was chosen
   const tab = query.tab ? parseTab(query.tab) : q ? CONTENT_TABS.find((t) => inTab(t).length > 0) ?? "videos" : "videos";
   const shown = inTab(tab)
-    .filter((r) => matchesFilter(r.stage.stage, filter))
-    .sort((a, b) => STAGE_ORDER.indexOf(a.stage.stage) - STAGE_ORDER.indexOf(b.stage.stage)
-      || (b.date?.iso ?? "").localeCompare(a.date?.iso ?? ""));
+    .filter((r) => matchesFilter(r.status, filter))
+    // newest first, then (stable) by status: what needs the creator first, longest waiting first
+    .sort((a, b) => timeOf(b.date?.iso) - timeOf(a.date?.iso))
+    .sort((a, b) => compareStatus(a.status, b.status));
+  const inFilter = (f: StageFilter) => inTab(tab).filter((r) => matchesFilter(r.status, f)).length;
   const workingTotal = projects.reduce((sum, p) => sum + p.workingBytes, 0) + sharedBytes;
 
   return (
@@ -149,7 +172,7 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
       {query.new === "1" && (
         <section className="card new-project-card">
           <h2>Create a project</h2>
-          <NewProjectForm />
+          <NewProjectForm folders={footageFolders.map((f) => ({ name: f.name, clips: f.clips, size: formatBytes(f.bytes), scanned: f.scanned }))} />
         </section>
       )}
       {dbError && <div className="banner error-banner">Database: {dbError}</div>}
@@ -163,18 +186,22 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
       </nav>
       <div className="filters">
         {STAGE_FILTERS.map((f) => (
-          <Link key={f} href={href(tab, f, q)} className={`chip ${f === filter ? "chip-active" : ""}`}>{FILTER_LABELS[f]}</Link>
+          <Link key={f} href={href(tab, f, q)} className={`chip ${f === filter ? "chip-active" : ""} ${f === "needs" && inFilter(f) > 0 ? "chip-attention" : ""}`}>
+            {FILTER_LABELS[f]} <span className="tab-count">{inFilter(f)}</span>
+          </Link>
         ))}
         {q && <Link href={href(tab, filter, "")} className="chip chip-active">“{q}” ×</Link>}
       </div>
 
       {shown.length === 0 ? <p className="empty">{q || filter !== "all" ? "Nothing matches." : EMPTY[tab]}</p> : (
+        <div className="table-scroll">
         <table className="content-table">
           <thead>
             <tr><th>Video</th><th>Stage</th><th>YouTube</th><th>Date</th><th className="num">Length</th><th className="num">Views</th><th className="num">Comments</th></tr>
           </thead>
           <tbody>{shown.map((row) => <Row key={row.project.name} row={row} tab={tab} />)}</tbody>
         </table>
+        </div>
       )}
 
       <p className="muted small footer-note">

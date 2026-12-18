@@ -42,6 +42,15 @@ export const withdraw = (db: StudioDb, project: string, gate: Gate, subject: str
 
 // the render approval, as the pages and the stage model use it
 export const approvedRunId = (db: StudioDb, project: string): string | null => approvedSubject(db, project, "publish");
+
+/** When the current publish approval was given, or null when nothing is approved now. */
+export const approvedAt = (db: StudioDb, project: string): string | null => {
+  const row = db.select({ decision: approvals.decision, decidedAt: approvals.decidedAt })
+    .from(approvals).innerJoin(projects, eq(approvals.projectId, projects.id))
+    .where(and(eq(projects.name, project), eq(approvals.gate, "publish")))
+    .orderBy(desc(approvals.id)).get();
+  return row?.decision === "approved" ? row.decidedAt : null;
+};
 export const approveForPublishing = (db: StudioDb, project: string, runId: string, note?: string): void =>
   approve(db, project, "publish", runId, note);
 export const withdrawApproval = (db: StudioDb, project: string, runId: string): void => withdraw(db, project, "publish", runId);
