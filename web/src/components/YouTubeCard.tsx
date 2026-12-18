@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { AskAgentButton } from "@/components/AskAgentButton";
 import { useStreamEvents } from "@/components/ProjectStream";
 import { sendPercent, studioUrl, timeLeft, uploadPhase, type UploadPhase, type UploadView } from "@/lib/uploadView";
+import type { Visibility } from "@/lib/youtubeVisibility";
 import type { YouTubePackage } from "@/server/youtube/packageFiles";
 
 /** What the card asks the YouTube chat for; the how lives in docs/agent/packaging_for_youtube.md. */
@@ -53,6 +54,8 @@ interface Props {
   problems: string[];
   blockers: string[];
   upload: UploadView | null;
+  /** Who can see the video on YouTube now, from the last channel sync (lib/youtubeVisibility.ts). */
+  visibility: Visibility | null;
 }
 
 const send = async (url: string, method: string, body?: unknown) => {
@@ -159,7 +162,15 @@ export const YouTubeCard = (props: Props) => {
                 onClick={() => void act(() => send(`${api}/upload/processing`, "POST"))}>Check again</button>
             </div>
           )}
-          {phase === "ready" && <div><span className="badge stage-uploaded">ready on YouTube (private)</span> Processing finished.</div>}
+          {phase === "ready" && (
+            <div>
+              <span className={`badge ${props.visibility?.key === "public" || props.visibility?.key === "unlisted" ? "status-done" : "status-plain"}`}
+                title={props.visibility?.asOf ?? undefined}>
+                {props.visibility && props.visibility.key !== "unknown" ? props.visibility.label : "Uploaded as private"}
+              </span>{" "}
+              Processing finished.
+            </div>
+          )}
           {phase === "problem" && <div className="error">YouTube: {upload.processingReason}</div>}
           <a className="btn primary" href={studioUrl(upload.youtubeId)} target="_blank" rel="noreferrer">Open in YouTube Studio</a>
           {upload.thumbnailStatus === "failed" && <p className="error small">Thumbnail not set: {upload.thumbnailError}</p>}

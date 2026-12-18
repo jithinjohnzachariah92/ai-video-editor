@@ -8,7 +8,7 @@ export const StatusPill = ({ status, now }: { status: ProjectStatus; now?: numbe
   const waited = status.needsYou ? waitingFor(status.since, now) : null;
   return (
     <span className="status">
-      <span className={`badge status-${status.tone}`}>{status.label}</span>
+      <span className={`badge status-${status.tone}`} title={status.note ?? undefined}>{status.label}</span>
       {waited && <span className="muted small status-age">{waited}</span>}
     </span>
   );

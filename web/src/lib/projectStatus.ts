@@ -7,7 +7,7 @@
  *   working   a final render is running, or the agent is working on the project
  *   review    a checked 4K render waits for the creator's approval                       needs you
  *   publish   approved for YouTube, not uploaded yet                                    needs you
- *   youtube   on YouTube
+ *   youtube   on YouTube: public, unlisted, scheduled or private, as read back from YouTube
  *   edited    rendered, but it can't be approved: edited since, not 4K, or not checked yet
  *   draft     no final render yet (or rendered before render records)
  *   test      a scratch or trial project
@@ -16,6 +16,7 @@
  * Pure, so the server, the pages and the tests agree. The publishing stage itself stays in projectStage.ts.
  */
 import type { StageResult } from "@/lib/projectStage";
+import type { Visibility } from "@/lib/youtubeVisibility";
 
 export type StatusKey = "answer" | "failed" | "working" | "review" | "publish" | "youtube" | "edited" | "draft" | "test";
 export type StatusTone = "attention" | "fail" | "busy" | "done" | "plain";
@@ -27,6 +28,8 @@ export interface ProjectStatus {
   needsYou: boolean;
   /** When this status began (ISO), when known. */
   since: string | null;
+  /** A note for a tooltip, e.g. how fresh a YouTube status is. */
+  note?: string | null;
 }
 
 export interface StatusInput {
@@ -40,6 +43,8 @@ export interface StatusInput {
   renderedAt: string | null;
   /** When the creator approved the current render for YouTube. */
   approvedAt: string | null;
+  /** Who can see it on YouTube, from the last sync (lib/youtubeVisibility.ts); null when not on YouTube. */
+  youtube: Visibility | null;
 }
 
 /** Display order: what needs the creator first, then what's moving, then the rest. */
@@ -66,7 +71,11 @@ export const projectStatus = (input: StatusInput): ProjectStatus => {
         ? { key: "review", label: "Ready for your review", tone: "attention", needsYou: true, since: timeOrNull(input.renderedAt) }
         : { key: "edited", label: notApprovableLabel(stage), tone: "plain", needsYou: false, since: null };
     case "ready": return { key: "publish", label: "Ready to publish", tone: "attention", needsYou: true, since: timeOrNull(input.approvedAt) };
-    case "uploaded": return { key: "youtube", label: "On YouTube", tone: "done", needsYou: false, since: null };
+    case "uploaded": {
+      const seen = input.youtube;
+      const tone: StatusTone = seen?.key === "scheduled" ? "busy" : seen?.key === "private" ? "plain" : "done";
+      return { key: "youtube", label: seen?.label ?? "On YouTube", tone, needsYou: false, since: null, note: seen?.asOf ?? null };
+    }
     case "legacy": return { key: "draft", label: "Rendered before records", tone: "plain", needsYou: false, since: null };
     default: return { key: "draft", label: "Draft", tone: "plain", needsYou: false, since: null };
   }

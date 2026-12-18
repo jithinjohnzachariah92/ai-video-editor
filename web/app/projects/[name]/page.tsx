@@ -14,7 +14,7 @@ import { ApprovalControl, PurposeControl } from "@/components/ProjectControls";
 import { hasYouTubePage, youTubePagePath } from "@/lib/projectStage";
 import { getDb } from "@/server/db/client";
 import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
-import { liveStateOf, stageOf, statusOf, uploadedRunOf } from "@/server/workspace/projectStages";
+import { liveStateOf, stageOf, statusOf, uploadedRunOf, youTubeOf } from "@/server/workspace/projectStages";
 import { editQuickReplies } from "@/lib/quickReplies";
 import { StorageActions } from "@/components/StorageActions";
 import { UsageCard } from "@/components/UsageCard";
@@ -125,7 +125,7 @@ const ProjectPage = async ({ params }: { params: Promise<{ name: string }> }) =>
   return (
     <div className="project">
       <VideoHeader project={name} title={project.title} parent={project.parent} kind={project.kind} stage={stage.stage}
-        status={statusOf(project, stage, liveStateOf(name), approvedAt(getDb(), name))} thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="editor"
+        status={statusOf(project, stage, liveStateOf(name), approvedAt(getDb(), name), youTubeOf(getDb(), project, stage))} thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="editor"
         actions={project.lastRender && (
           <>
             <ApprovalControl project={name} runId={project.lastRender.runId} approved={stage.stage === "ready"} canApprove={stage.canApprove} />

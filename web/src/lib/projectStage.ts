@@ -9,7 +9,7 @@
  *   rendering  a final render is running
  *   rendered   a final 4K render exists, waiting for the creator's approval
  *   ready      the creator approved this exact render for YouTube, and nothing changed since
- *   uploaded   this render is on YouTube (private until the creator publishes it there)
+ *   uploaded   this render is on YouTube (who can see it is read back from YouTube: lib/youtubeVisibility.ts)
  *
  * Archived projects keep their stage; the page lists them separately.
  */
@@ -58,7 +58,7 @@ export const projectStage = (input: StageInput): StageResult => {
 
 export const STAGE_LABELS: Record<Stage, string> = {
   test: "test", draft: "draft", legacy: "rendered before records", rendering: "rendering",
-  rendered: "awaiting your approval", ready: "ready to publish", uploaded: "on YouTube (private)",
+  rendered: "awaiting your approval", ready: "ready to publish", uploaded: "on YouTube",
 };
 
 /**

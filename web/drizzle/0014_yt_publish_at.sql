@@ -1,0 +1,1 @@
+ALTER TABLE `yt_videos` ADD `publish_at` text;

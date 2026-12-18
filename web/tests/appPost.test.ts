@@ -17,7 +17,7 @@ import { appVersion, linkCandidates, LinkRefused, linkPostedVideo } from "@/serv
 const plan = { title: "Song", artist: "Artist", bpm: 104, beatsPerCut: 2, section: "the chorus from 0:45", why: "trending on Shorts this week (source)", source: "research" as const };
 const video = (youtubeId: string, over: Partial<Parameters<typeof upsertVideos>[1][number]> = {}) => ({
   youtubeId, title: youtubeId, description: "", publishedAt: "2026-12-02T10:00:00Z", durationSeconds: 31, vertical: true,
-  privacy: "public", thumbnailUrl: null, viewCount: 1, likeCount: null, commentCount: null, ...over,
+  privacy: "public", publishAt: null, thumbnailUrl: null, viewCount: 1, likeCount: null, commentCount: null, ...over,
 });
 
 describe("trending sounds for shorts", () => {

@@ -45,6 +45,8 @@ export interface ChannelVideo {
   durationSeconds: number | null;
   vertical: boolean | null;
   privacy: string | null;
+  /** When a private video is scheduled to go public (status.publishAt), if it is. */
+  publishAt: string | null;
   thumbnailUrl: string | null;
   viewCount: number | null;
   likeCount: number | null;
@@ -55,7 +57,7 @@ interface VideoResource {
   id: string;
   snippet?: { title?: string; description?: string; publishedAt?: string; thumbnails?: Record<string, { url?: string }> };
   contentDetails?: { duration?: string };
-  status?: { privacyStatus?: string };
+  status?: { privacyStatus?: string; publishAt?: string };
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
   fileDetails?: { videoStreams?: { widthPixels?: number; heightPixels?: number; rotation?: string }[] };
 }
@@ -76,6 +78,7 @@ export const toChannelVideo = (v: VideoResource): ChannelVideo => {
     durationSeconds: durationSeconds(v.contentDetails?.duration),
     vertical: w && h ? h > w : null,
     privacy: v.status?.privacyStatus ?? null,
+    publishAt: v.status?.publishAt ?? null,
     thumbnailUrl: thumbs.medium?.url ?? thumbs.high?.url ?? thumbs.default?.url ?? null,
     viewCount: count(v.statistics?.viewCount),
     likeCount: count(v.statistics?.likeCount),

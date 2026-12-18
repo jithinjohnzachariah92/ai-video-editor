@@ -213,6 +213,8 @@ export const ytVideos = sqliteTable("yt_videos", {
   /** From the video's own stream (owner-only fileDetails): taller than wide. */
   vertical: integer("vertical", { mode: "boolean" }),
   privacy: text("privacy"),
+  /** When a private video is scheduled to go public (YouTube status.publishAt). */
+  publishAt: text("publish_at"),
   thumbnailUrl: text("thumbnail_url"),
   /** Lifetime counters as YouTube shows them (statistics), refreshed each sync. */
   viewCount: integer("view_count"),

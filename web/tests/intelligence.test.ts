@@ -87,7 +87,7 @@ describe("the channel's records", () => {
   });
 
   it("counts a metric only once there's enough data, and merges declared traits", () => {
-    const base = { description: "", thumbnailUrl: null, likeCount: null, commentCount: null, privacy: "public", vertical: false };
+    const base = { description: "", thumbnailUrl: null, likeCount: null, commentCount: null, privacy: "public", publishAt: null, vertical: false };
     upsertVideos(db, [
       { ...base, youtubeId: "old", title: "Old video", publishedAt: "2026-11-01T10:00:00Z", durationSeconds: 600, viewCount: 500 },
       { ...base, youtubeId: "new", title: "New video", publishedAt: "2026-11-29T10:00:00Z", durationSeconds: 600, viewCount: 10 },
@@ -182,7 +182,7 @@ describe("the agents' intelligence tools", () => {
   });
 
   it("declares traits on this project, and on other channel videos only from the YouTube chat", async () => {
-    upsertVideos(db, [{ youtubeId: "vid1", title: "Birth vlog", description: "", publishedAt: "2026-11-28T00:00:00Z", durationSeconds: 857, vertical: false, privacy: "public", thumbnailUrl: null, viewCount: 7, likeCount: null, commentCount: null }], new Map(), "x");
+    upsertVideos(db, [{ youtubeId: "vid1", title: "Birth vlog", description: "", publishedAt: "2026-11-28T00:00:00Z", durationSeconds: 857, vertical: false, privacy: "public", publishAt: null, thumbnailUrl: null, viewCount: 7, likeCount: null, commentCount: null }], new Map(), "x");
     const edit = insightToolHandlers(editConversation("vlog"), deps());
     expect(await edit.declare_traits({ traits: { music_source: "trending sound (app)" } })).not.toHaveProperty("isError");
     expect(readProjectTraits("vlog")).toEqual({ music_source: "trending sound (app)" });
@@ -198,9 +198,9 @@ describe("the agents' intelligence tools", () => {
 
   it("lets the Ideas space describe past thumbnails, but not declare traits on a project it doesn't have", async () => {
     upsertVideos(db, [
-      { youtubeId: "old1", title: "Old walk", description: "", publishedAt: "2025-01-01T00:00:00Z", durationSeconds: 600, vertical: false, privacy: "public", thumbnailUrl: null, viewCount: 900, likeCount: null, commentCount: null },
-      { youtubeId: "old2", title: "Old short", description: "", publishedAt: "2025-02-01T00:00:00Z", durationSeconds: 30, vertical: true, privacy: "public", thumbnailUrl: null, viewCount: 50, likeCount: null, commentCount: null },
-      { youtubeId: "hid", title: "Private", description: "", publishedAt: "2025-03-01T00:00:00Z", durationSeconds: 30, vertical: true, privacy: "private", thumbnailUrl: null, viewCount: 0, likeCount: null, commentCount: null },
+      { youtubeId: "old1", title: "Old walk", description: "", publishedAt: "2025-01-01T00:00:00Z", durationSeconds: 600, vertical: false, privacy: "public", publishAt: null, thumbnailUrl: null, viewCount: 900, likeCount: null, commentCount: null },
+      { youtubeId: "old2", title: "Old short", description: "", publishedAt: "2025-02-01T00:00:00Z", durationSeconds: 30, vertical: true, privacy: "public", publishAt: null, thumbnailUrl: null, viewCount: 50, likeCount: null, commentCount: null },
+      { youtubeId: "hid", title: "Private", description: "", publishedAt: "2025-03-01T00:00:00Z", durationSeconds: 30, vertical: true, privacy: "private", publishAt: null, thumbnailUrl: null, viewCount: 0, likeCount: null, commentCount: null },
     ], new Map(), "x");
     const ideas = insightToolHandlers(editConversation("_ideas"), deps());
     const first = JSON.parse((await ideas.past_thumbnails({})).content[0].text);

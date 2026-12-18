@@ -30,7 +30,7 @@ export const upsertVideos = (db: StudioDb, videos: ChannelVideo[], links: Map<st
       target: ytVideos.youtubeId,
       set: {
         title: row.title, description: row.description, publishedAt: row.publishedAt, durationSeconds: row.durationSeconds,
-        vertical: row.vertical, privacy: row.privacy, thumbnailUrl: row.thumbnailUrl, viewCount: row.viewCount,
+        vertical: row.vertical, privacy: row.privacy, publishAt: row.publishAt, thumbnailUrl: row.thumbnailUrl, viewCount: row.viewCount,
         likeCount: row.likeCount, commentCount: row.commentCount, syncedAt: at,
         project: sql`coalesce(${ytVideos.project}, ${row.project})`,
       },
@@ -139,3 +139,12 @@ export const hasAnalytics = (db: StudioDb, youtubeId: string): boolean =>
 /** The search that brought the channel the most views (a starting point for niche research), or null. */
 export const topSearchTerm = (db: StudioDb): string | null =>
   db.select({ term: ytSearchTerms.term }).from(ytSearchTerms).orderBy(desc(ytSearchTerms.views)).limit(1).get()?.term ?? null;
+
+/**
+ * The channel video that stands for a project, one rule for the Content row and the project status:
+ * with an upload of its current render, that video only (undefined until a sync has read it: an older upload
+ * linked to the project says nothing about the new one); with no upload, the newest video linked to it
+ * (a short posted from the YouTube app).
+ */
+export const projectVideo = (db: StudioDb, project: string, uploadedId: string | null) =>
+  uploadedId ? videoRow(db, uploadedId) : videosOfProject(db, project)[0];
