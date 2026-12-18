@@ -52,7 +52,8 @@ export const checkReadiness = async (project: ProjectOverview, deps: ReadinessDe
 
   let problems: string[] = [];
   let metadata: FinalMetadata | null = null;
-  if (pkg) {
+  // only a package written for this render is built: an older one would mix its text with this render's chapters
+  if (pkg && runId && pkg.data.for_render === runId) {
     const built = await finalMetadata(project.name, youtubeLinks(db, deps.allProjects), deps.run ?? runToolkit);
     if (built.ok) metadata = built.metadata;
     else problems = built.problems;

@@ -21,6 +21,7 @@ import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
 import { paths } from "@/server/workspace/paths";
 import { isValidProjectName } from "@/server/workspace/projectNames";
 import { liveStateOf, stageOf, statusOf, uploadedRunOf, youTubeOf } from "@/server/workspace/projectStages";
+import { descriptionPreview } from "@/lib/packagePreview";
 import { youTubeQuickReplies } from "@/lib/quickReplies";
 import { loadProject } from "@/server/workspace/projects";
 import { readPackage, thumbnailOptions } from "@/server/youtube/packageFiles";
@@ -120,7 +121,13 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
           <YouTubeCard project={name} pkg={pkg?.data ?? null} thumbnails={thumbs}
             packageSubject={readiness.packageSubject} packageApproved={readiness.packageApproved}
             packageForThisRender={readiness.packageForThisRender} problems={readiness.problems} blockers={readiness.blockers}
-            upload={upload ? toUploadView(upload) : null} visibility={youTubeOf(db, project, stage)} />
+            upload={upload ? toUploadView(upload) : null} visibility={youTubeOf(db, project, stage)}
+            description={pkg ? descriptionPreview({
+              written: pkg.data.description,
+              upload: upload ? { status: upload.status, snippet: (upload.metadata as { snippet?: Record<string, unknown> }).snippet ?? null } : null,
+              finalSnippet: readiness.metadata?.snippet ?? null,
+              problems: readiness.problems,
+            }) : null} />
           <CreatorEditsCard edits={packageEdits(db, { project: name })} />
           <div className="card">
             <h2>Approved render <span className="muted small">{project.lastRender.resolution} · {clock(project.lastRender.durationSeconds ?? 0)}</span></h2>

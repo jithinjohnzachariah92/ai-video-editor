@@ -45,6 +45,7 @@ describe("upload readiness", () => {
     write(join(home, "projects/reel/package.json"), JSON.stringify({ title: "T", for_render: "r0" }));
     r = await check();
     expect(r.blockers).toEqual(["The package was written for an older render: ask the agent to update it."]);
+    expect(r.metadata).toBeNull(); // never built from a package for another render
 
     write(join(home, "projects/reel/package.json"), JSON.stringify({ title: "T", for_render: "r1" }));
     r = await check();
