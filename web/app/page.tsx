@@ -15,6 +15,7 @@ import { compareStatus, waitingFor } from "@/lib/projectStatus";
 import { studioUrl } from "@/lib/uploadView";
 import { SCOPE_LABELS, scopePath } from "@/server/agent/conversations";
 import { getDb } from "@/server/db/client";
+import { listFootageFolders } from "@/server/ideas/ideas";
 import { contentRows, type ContentRow } from "@/server/workspace/contentRows";
 import { paths } from "@/server/workspace/paths";
 import { stageProjects } from "@/server/workspace/projectStages";
@@ -141,7 +142,9 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
   const query = await searchParams;
   const q = (query.q ?? "").trim();
   const filter = parseFilter(query.stage);
-  const [projects, sharedBytes, freeBytes] = await Promise.all([listProjects(), folderSize(paths().sharedWorking), freeDiskBytes()]);
+  const [projects, sharedBytes, freeBytes, footageFolders] = await Promise.all([
+    listProjects(), folderSize(paths().sharedWorking), freeDiskBytes(), query.new === "1" ? listFootageFolders() : Promise.resolve([]),
+  ]);
   let rows: ContentRow[] = [];
   let dbError: string | null = null;
   try {
@@ -169,7 +172,7 @@ const ContentPage = async ({ searchParams }: { searchParams: Promise<Record<stri
       {query.new === "1" && (
         <section className="card new-project-card">
           <h2>Create a project</h2>
-          <NewProjectForm />
+          <NewProjectForm folders={footageFolders.map((f) => ({ name: f.name, clips: f.clips, size: formatBytes(f.bytes), scanned: f.scanned }))} />
         </section>
       )}
       {dbError && <div className="banner error-banner">Database: {dbError}</div>}

@@ -7,7 +7,8 @@ survive that, so they live here and only toolkit commands write them (`ave new`,
   {"purpose": "test",                      missing = a real video; "test" = scratch/trial (ave mark)
    "idea": "lights_route",                 the suggested idea it was started from (ave new --idea)
    "parent": "london_christmas_lights",    the long video a short was cut from (ave make-short)
-   "short": {"proposal": "reel_borough", "kind": "reel", "legs": [1], "title": "..."}}
+   "short": {"proposal": "reel_borough", "kind": "reel", "legs": [1], "title": "..."},
+   "footage": ["Family "]}                 raw footage/ folders picked at creation, exact names (ave new --footage)
 
 Projects made before this file existed carried these keys in storyboard.json; they are still read
 from there when project.json doesn't have them.
@@ -16,7 +17,7 @@ import json
 import os
 from pathlib import Path
 
-KEYS = ("purpose", "idea", "parent", "short")
+KEYS = ("purpose", "idea", "parent", "short", "footage")
 FILE_NAME = "project.json"
 
 

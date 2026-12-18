@@ -29,6 +29,7 @@ const IDEAS_REPLIES = [
 const IdeasPage = async () => {
   const [folders, ideaSet, projects] = await Promise.all([listFootageFolders(), loadIdeas(), listProjects()]);
   const startedAs = new Map(projects.filter((p) => p.idea).map((p) => [p.idea, p.name]));
+  const choices = folders.map((f) => ({ name: f.name, clips: f.clips, size: formatBytes(f.bytes), scanned: f.scanned }));
 
   return (
     <div className="project">
@@ -40,8 +41,7 @@ const IdeasPage = async () => {
         <aside className="side">
           <div className="card">
             <h2>Ask for suggestions</h2>
-            <IdeaRequest space={IDEAS_SPACE}
-              folders={folders.map((f) => ({ name: f.name, clips: f.clips, size: formatBytes(f.bytes), scanned: f.scanned }))} />
+            <IdeaRequest space={IDEAS_SPACE} folders={choices} />
           </div>
           <div className="card">
             <h2>Suggested videos {ideaSet && <span className="muted small">{new Date(ideaSet.savedAt).toLocaleString("en-GB")}</span>}</h2>
@@ -56,7 +56,7 @@ const IdeasPage = async () => {
           </div>
           <div className="card">
             <h2>Or start your own plan</h2>
-            <NewProjectForm />
+            <NewProjectForm folders={choices} />
           </div>
         </aside>
       </div>

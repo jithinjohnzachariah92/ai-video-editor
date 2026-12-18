@@ -140,7 +140,7 @@ textarea { width: 100%; resize: vertical; }
 /* --- home --- */
 .new-project { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; max-width: 760px; }
 .new-project-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
-.new-project input { width: 260px; }
+.new-project input:not([type="checkbox"]):not([type="radio"]) { width: 260px; }
 .new-project textarea { width: 100%; resize: vertical; font: inherit; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
@@ -441,3 +441,5 @@ a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap
 .status-link { text-decoration: none; border-radius: 6px; display: inline-block; }
 .status-link:hover .badge, .status-link:focus-visible .badge { filter: brightness(1.25); }
 .status-link:focus-visible { outline: 2px solid #9fb2ff; outline-offset: 2px; }
+.footage-picker { border: 0; padding: 0; margin: 0; }
+.footage-picker legend { padding: 0; margin-bottom: 4px; }

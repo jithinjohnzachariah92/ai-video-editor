@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 
+import { FootagePicker, type FootageChoice } from "@/components/FootagePicker";
+import { firstBrief } from "@/lib/newProject";
 import { projectSlug } from "@/lib/projectSlug";
 import { useState, type FormEvent } from "react";
 
@@ -14,14 +16,16 @@ const postJson = async (url: string, body: unknown) => {
 };
 
 /**
- * Create a project (storyboard template via the toolkit) and open it.
- * An optional first brief is sent to the agent as soon as the project exists.
+ * Create a project (storyboard template via the toolkit) and open it. The footage is picked from the folders
+ * under raw footage/, not typed: one folder becomes the storyboard's source, and the first brief (optional,
+ * sent as soon as the project exists) names every picked folder exactly.
  */
-export const NewProjectForm = () => {
+export const NewProjectForm = ({ folders }: { folders: FootageChoice[] }) => {
   const router = useRouter();
   const [name, setName] = useState("");
   const [format, setFormat] = useState("vertical");
   const [brief, setBrief] = useState("");
+  const [footage, setFootage] = useState<string[]>(folders.length === 1 ? [folders[0].name] : []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,8 +35,9 @@ export const NewProjectForm = () => {
     setBusy(true);
     setError(null);
     try {
-      await postJson("/api/projects", { name: project, format });
-      if (brief.trim()) await postJson(`/api/projects/${encodeURIComponent(project)}/messages`, { text: brief.trim() });
+      await postJson("/api/projects", { name: project, format, footage });
+      const text = firstBrief(footage, brief);
+      if (text) await postJson(`/api/projects/${encodeURIComponent(project)}/messages`, { text });
       router.push(`/projects/${encodeURIComponent(project)}`);
     } catch (e) {
       setError((e as Error).message);
@@ -57,10 +62,18 @@ export const NewProjectForm = () => {
           </select>
         </label>
       </div>
+      <FootagePicker folders={folders} chosen={footage} onChange={setFootage} />
       <label className="field">
         <span className="field-label">First brief for the agent (optional)</span>
         <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={2}
-          placeholder="Make a 20-second vertical reel of the Bond Street lights from raw footage/lights. Show me the storyboard first." />
+          placeholder="e.g. A 20-second reel of the Bond Street lights, hook in the first 1.5 s. Show me the storyboard first." />
+        {footage.length > 0 && (
+          <span className="field-hint">
+            {brief.trim()
+              ? "The footage you picked goes to the agent by name: no need to type paths."
+              : "The footage you picked is saved with the project. Add a brief to tell the agent what to make."}
+          </span>
+        )}
       </label>
       <div className="new-project-row">
         <button type="submit" className="btn primary" disabled={busy || !name.trim()}>
