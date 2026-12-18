@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { AskAgentButton } from "@/components/AskAgentButton";
 import { useStreamEvents } from "@/components/ProjectStream";
 import { sendPercent, studioUrl, timeLeft, uploadPhase, type UploadPhase, type UploadView } from "@/lib/uploadView";
+import { PREVIEW_LABELS, type DescriptionPreview } from "@/lib/packagePreview";
 import type { Visibility } from "@/lib/youtubeVisibility";
 import type { YouTubePackage } from "@/server/youtube/packageFiles";
 
@@ -56,6 +57,8 @@ interface Props {
   upload: UploadView | null;
   /** Who can see the video on YouTube now, from the last channel sync (lib/youtubeVisibility.ts). */
   visibility: Visibility | null;
+  /** The description as uploaded, as it will be uploaded, or as written (lib/packagePreview.ts says which). */
+  description: DescriptionPreview | null;
 }
 
 const send = async (url: string, method: string, body?: unknown) => {
@@ -182,8 +185,13 @@ export const YouTubeCard = (props: Props) => {
         <div className="package-view">
           <div className="field-label">Title <span className="muted">({props.pkg.title.length}/100)</span></div>
           <p className="package-title">{props.pkg.title}</p>
-          <div className="field-label">Description</div>
-          <pre className="package-description">{props.pkg.description}</pre>
+          <div className="field-label">
+            Description{props.description && PREVIEW_LABELS[props.description.source] && (
+              <span className="muted"> ({PREVIEW_LABELS[props.description.source]})</span>
+            )}
+          </div>
+          <pre className="package-description">{props.description?.text ?? props.pkg.description}</pre>
+          {props.description?.note && <p className="muted small">{props.description.note}</p>}
           <div className="field-label">Tags <span className="muted">({props.pkg.tags.length})</span></div>
           <p className="muted small">{props.pkg.tags.join(" · ")}</p>
           <p className="muted small">
