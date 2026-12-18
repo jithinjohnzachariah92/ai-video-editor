@@ -1,7 +1,7 @@
 /** What each row of the Content page shows, built on the server from the files and the database. */
 import { join } from "node:path";
 
-import { videoRow, videosOfProject } from "@/server/analytics/store";
+import { projectVideo } from "@/server/analytics/store";
 import type { StudioDb } from "@/server/db/client";
 import { toMediaUrl } from "@/server/media/mediaFiles";
 import { paths } from "@/server/workspace/paths";
@@ -32,7 +32,7 @@ export const projectThumbnail = (p: ProjectOverview, chosenThumbnail?: string | 
 
 /** The channel video for this project: the current render's upload, else the newest video linked to it (a short posted from the app). */
 const statsOf = (db: StudioDb, project: string, uploadedId: string | null): ContentRow["stats"] => {
-  const video = (uploadedId ? videoRow(db, uploadedId) : undefined) ?? videosOfProject(db, project)[0];
+  const video = projectVideo(db, project, uploadedId);
   return video ? { youtubeId: video.youtubeId, views: video.viewCount, comments: video.commentCount } : null;
 };
 

@@ -20,7 +20,7 @@ import { toMediaUrl } from "@/server/media/mediaFiles";
 import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
 import { paths } from "@/server/workspace/paths";
 import { isValidProjectName } from "@/server/workspace/projectNames";
-import { liveStateOf, stageOf, statusOf, uploadedRunOf } from "@/server/workspace/projectStages";
+import { liveStateOf, stageOf, statusOf, uploadedRunOf, youTubeOf } from "@/server/workspace/projectStages";
 import { youTubeQuickReplies } from "@/lib/quickReplies";
 import { loadProject } from "@/server/workspace/projects";
 import { readPackage, thumbnailOptions } from "@/server/youtube/packageFiles";
@@ -60,7 +60,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
 
   const header = (
     <VideoHeader project={name} title={project.title} parent={project.parent} kind={project.kind} stage={stage.stage}
-      status={statusOf(project, stage, liveStateOf(name), approvedAt(getDb(), name))} thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="youtube" />
+      status={statusOf(project, stage, liveStateOf(name), approvedAt(getDb(), name), youTubeOf(getDb(), project, stage))} thumbnail={projectThumbnail(project, readPackage(name)?.data.thumbnail)} active="youtube" />
   );
 
   if (!hasYouTubePage(stage.stage) || !project.lastRender) {
@@ -120,7 +120,7 @@ const YouTubePage = async ({ params }: { params: Promise<{ name: string }> }) =>
           <YouTubeCard project={name} pkg={pkg?.data ?? null} thumbnails={thumbs}
             packageSubject={readiness.packageSubject} packageApproved={readiness.packageApproved}
             packageForThisRender={readiness.packageForThisRender} problems={readiness.problems} blockers={readiness.blockers}
-            upload={upload ? toUploadView(upload) : null} />
+            upload={upload ? toUploadView(upload) : null} visibility={youTubeOf(db, project, stage)} />
           <CreatorEditsCard edits={packageEdits(db, { project: name })} />
           <div className="card">
             <h2>Approved render <span className="muted small">{project.lastRender.resolution} · {clock(project.lastRender.durationSeconds ?? 0)}</span></h2>

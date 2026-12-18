@@ -4,7 +4,7 @@ import type { StageResult } from "@/lib/projectStage";
 import { compareStatus, projectStatus, STATUS_ORDER, waitingFor, type ProjectStatus, type StatusInput } from "@/lib/projectStatus";
 
 const stage = (s: StageResult["stage"], extra: Partial<StageResult> = {}): StageResult => ({ stage: s, notes: [], canApprove: false, ...extra });
-const base: StatusInput = { stage: stage("draft"), waitingSince: null, agentBusy: false, renderFailedAt: null, renderedAt: null, approvedAt: null };
+const base: StatusInput = { stage: stage("draft"), waitingSince: null, agentBusy: false, renderFailedAt: null, renderedAt: null, approvedAt: null, youtube: null };
 const at = "2026-12-01T10:00:00Z";
 
 describe("project status", () => {
@@ -44,6 +44,15 @@ describe("project status", () => {
     for (const s of ["test", "draft", "legacy", "rendering", "rendered", "ready", "uploaded"] as const) {
       expect(STATUS_ORDER).toContain(projectStatus({ ...base, stage: stage(s) }).key);
     }
+  });
+
+  it("shows who can see an uploaded video, as YouTube says, never a hard-coded 'private'", () => {
+    const uploaded = { ...base, stage: stage("uploaded") };
+    expect(projectStatus({ ...uploaded, youtube: { key: "public", label: "Public on YouTube", asOf: "as of the sync on 18 Dec, 11:00" } }))
+      .toMatchObject({ key: "youtube", label: "Public on YouTube", tone: "done", needsYou: false, note: "as of the sync on 18 Dec, 11:00" });
+    expect(projectStatus({ ...uploaded, youtube: { key: "scheduled", label: "Scheduled for 20 Dec, 18:00", asOf: null } }).tone).toBe("busy");
+    expect(projectStatus({ ...uploaded, youtube: { key: "private", label: "Private on YouTube", asOf: null } }).tone).toBe("plain");
+    expect(projectStatus(uploaded).label).toBe("On YouTube"); // not synced yet: no claim either way
   });
 
   it("treats a missing or empty time as unknown, not as the oldest", () => {

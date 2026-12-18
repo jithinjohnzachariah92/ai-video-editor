@@ -113,6 +113,9 @@ describe("reading YouTube's formats", () => {
     expect(toChannelVideo({ id: "x", fileDetails: { videoStreams: [{ widthPixels: 1080, heightPixels: 1920 }] } }).vertical).toBe(true);
     expect(toChannelVideo({ id: "x", fileDetails: { videoStreams: [{ widthPixels: 1920, heightPixels: 1080, rotation: "clockwise" }] } }).vertical).toBe(true);
     expect(toChannelVideo({ id: "x" }).vertical).toBeNull();
+    expect(toChannelVideo({ id: "x", status: { privacyStatus: "private", publishAt: "2026-12-20T18:00:00Z" } }))
+      .toMatchObject({ privacy: "private", publishAt: "2026-12-20T18:00:00Z" });
+    expect(toChannelVideo({ id: "x" }).publishAt).toBeNull();
   });
 
   it("reads the daily reach report and refuses unexpected columns", () => {

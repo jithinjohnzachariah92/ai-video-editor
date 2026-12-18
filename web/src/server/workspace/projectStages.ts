@@ -1,14 +1,15 @@
 /** Projects with their stage (lib/projectStage.ts), approval and archive state, for the pages. */
 import { projectStage, type StageResult, type UploadState } from "@/lib/projectStage";
 import { projectStatus, type ProjectStatus } from "@/lib/projectStatus";
+import { youTubeVisibility, type Visibility } from "@/lib/youtubeVisibility";
 import { agentRunner } from "@/server/agent/agentRunner";
 import { waitingScopes, waitingSince } from "@/server/agent/approvals";
 import { SCOPES, type Scope } from "@/server/agent/conversations";
 import type { StudioDb } from "@/server/db/client";
 import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
 import { projectStatuses } from "@/server/storage/projectStorage";
-import { videosOfProject } from "@/server/analytics/store";
-import { doneUploadFor, latestUpload } from "@/server/youtube/uploadStore";
+import { projectVideo, videosOfProject } from "@/server/analytics/store";
+import { currentRenderUpload, doneUploadFor, latestUpload } from "@/server/youtube/uploadStore";
 import type { ProjectOverview } from "@/server/workspace/projects";
 
 export interface StagedProject {
@@ -81,14 +82,25 @@ export const liveStateOf = (owner: string): LiveState => ({
 });
 
 /** A project's one status from its stage, its runs and what is live now. */
-export const statusOf = (project: ProjectOverview, stage: StageResult, live: LiveState, approvedAt: string | null): ProjectStatus =>
+export const statusOf = (
+  project: ProjectOverview, stage: StageResult, live: LiveState, approvedAt: string | null, youtube: Visibility | null,
+): ProjectStatus =>
   projectStatus({
     stage,
     ...live,
     renderFailedAt: renderFailedAt(project),
     renderedAt: project.lastRender?.renderedAt ?? null,
     approvedAt,
+    youtube,
   });
+
+/** Who can see the project's video on YouTube, from the last channel sync (null when it isn't on YouTube). */
+export const youTubeOf = (db: StudioDb, project: Pick<ProjectOverview, "name" | "lastRender">, stage: StageResult): Visibility | null => {
+  if (stage.stage !== "uploaded") return null;
+  const upload = currentRenderUpload(db, project.name, project.lastRender?.runId);
+  const video = projectVideo(db, project.name, upload?.status === "done" ? upload.youtubeId : null);
+  return youTubeVisibility(video ? { privacy: video.privacy, publishAt: video.publishAt, syncedAt: video.syncedAt } : null);
+};
 
 export const stageProjects = (projects: ProjectOverview[], db: StudioDb): StagedProject[] => {
   const statuses = projectStatuses(db);
@@ -99,7 +111,7 @@ export const stageProjects = (projects: ProjectOverview[], db: StudioDb): Staged
     return {
       project,
       stage,
-      status: statusOf(project, stage, liveStateOf(project.name), approvedAt(db, project.name)),
+      status: statusOf(project, stage, liveStateOf(project.name), approvedAt(db, project.name), youTubeOf(db, project, stage)),
       approvedRunId: approved,
       archived: statuses.get(project.name) === "archived",
       upload: currentUpload(db, project),
