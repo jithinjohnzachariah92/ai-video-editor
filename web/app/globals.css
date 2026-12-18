@@ -425,3 +425,19 @@ a.btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap
 .approval-card { margin: 8px 14px 0; border: 1px solid #f5b942; background: #2a2212; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 .approval-card-title { font-weight: 600; color: #f5c76a; }
 .approval-card-summary { margin: 4px 0 6px; line-height: 1.4; }
+
+/* a project's one status (components/StatusPill.tsx, lib/projectStatus.ts) */
+.status { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.status .badge { margin-left: 0; }
+.badge.status-attention { background: rgba(250,190,70,0.15); color: #f5c76a; }
+.badge.status-fail { background: rgba(255,80,80,0.15); color: #ff9a9a; }
+.badge.status-busy { background: rgba(91,124,250,0.15); color: #9fb2ff; }
+.badge.status-done { background: rgba(80,200,120,0.15); color: #7ee2a0; }
+.badge.status-plain { background: rgba(255,255,255,0.06); color: var(--muted, #9aa3b2); }
+.chip-attention { border-color: #f5b942; color: #f5c76a; }
+.video-header-actions { display: flex; gap: 8px; align-items: center; }
+.video-header-actions .btn, .purpose-control .btn { white-space: nowrap; }
+.video-header-actions .publish-approval { margin-top: 0; }
+.status-link { text-decoration: none; border-radius: 6px; display: inline-block; }
+.status-link:hover .badge, .status-link:focus-visible .badge { filter: brightness(1.25); }
+.status-link:focus-visible { outline: 2px solid #9fb2ff; outline-offset: 2px; }

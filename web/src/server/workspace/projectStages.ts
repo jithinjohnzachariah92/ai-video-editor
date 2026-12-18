@@ -1,9 +1,11 @@
 /** Projects with their stage (lib/projectStage.ts), approval and archive state, for the pages. */
 import { projectStage, type StageResult, type UploadState } from "@/lib/projectStage";
-import { waitingScopes } from "@/server/agent/approvals";
-import type { Scope } from "@/server/agent/conversations";
+import { projectStatus, type ProjectStatus } from "@/lib/projectStatus";
+import { agentRunner } from "@/server/agent/agentRunner";
+import { waitingScopes, waitingSince } from "@/server/agent/approvals";
+import { SCOPES, type Scope } from "@/server/agent/conversations";
 import type { StudioDb } from "@/server/db/client";
-import { approvedRunId } from "@/server/publishing/publishApproval";
+import { approvedAt, approvedRunId } from "@/server/publishing/publishApproval";
 import { projectStatuses } from "@/server/storage/projectStorage";
 import { videosOfProject } from "@/server/analytics/store";
 import { doneUploadFor, latestUpload } from "@/server/youtube/uploadStore";
@@ -18,6 +20,8 @@ export interface StagedProject {
   upload: UploadState | null;
   /** The project's chats waiting for the creator's answer. */
   waiting: Scope[];
+  /** The one status shown for it everywhere (lib/projectStatus.ts). */
+  status: ProjectStatus;
 }
 
 /**
@@ -52,14 +56,50 @@ export const currentUpload = (db: StudioDb, project: ProjectOverview): UploadSta
   };
 };
 
+/**
+ * When the newest final render failed, if it failed after the last good one. Looks at the newest FINAL
+ * render run, so a test render or a scan run afterwards can't hide a failure; a stop by the creator isn't one.
+ */
+export const renderFailedAt = (project: Pick<ProjectOverview, "lastFinalRenderRun" | "lastRender">): string | null => {
+  const run = project.lastFinalRenderRun;
+  if (!run || (run.status !== "failed" && run.status !== "interrupted")) return null;
+  const at = run.finishedAt ?? run.startedAt;
+  if (!at || Number.isNaN(Date.parse(at))) return null;
+  const good = project.lastRender ? Date.parse(project.lastRender.renderedAt) : Number.NaN;
+  return Number.isNaN(good) || Date.parse(at) > good ? at : null;
+};
+
+/** What is live for a project right now, outside its files: chats waiting for the creator, the agent working. */
+export interface LiveState {
+  waitingSince: string | null;
+  agentBusy: boolean;
+}
+
+export const liveStateOf = (owner: string): LiveState => ({
+  waitingSince: waitingSince(owner),
+  agentBusy: SCOPES.some((scope) => agentRunner().isBusy({ owner, scope })),
+});
+
+/** A project's one status from its stage, its runs and what is live now. */
+export const statusOf = (project: ProjectOverview, stage: StageResult, live: LiveState, approvedAt: string | null): ProjectStatus =>
+  projectStatus({
+    stage,
+    ...live,
+    renderFailedAt: renderFailedAt(project),
+    renderedAt: project.lastRender?.renderedAt ?? null,
+    approvedAt,
+  });
+
 export const stageProjects = (projects: ProjectOverview[], db: StudioDb): StagedProject[] => {
   const statuses = projectStatuses(db);
   return projects.map((project) => {
     const approved = approvedRunId(db, project.name);
     const uploaded = uploadedRunOf(db, project);
+    const stage = stageOf(project, approved, uploaded);
     return {
       project,
-      stage: stageOf(project, approved, uploaded),
+      stage,
+      status: statusOf(project, stage, liveStateOf(project.name), approvedAt(db, project.name)),
       approvedRunId: approved,
       archived: statuses.get(project.name) === "archived",
       upload: currentUpload(db, project),

@@ -15,23 +15,18 @@ import { AgentMarkdown } from "@/components/AgentMarkdown";
 import { ActivityBar, RunBar, type TimedActivity } from "@/components/LiveStatus";
 import { conversationApi, useProjectStream, useStreamEvents } from "@/components/ProjectStream";
 import { pendingApprovals, type ApprovalRequest } from "@/lib/pendingApprovals";
+import type { QuickReply } from "@/lib/quickReplies";
 import type { RunSummary } from "@/lib/runSummary";
 import type { AgentUiEvent } from "@/server/agent/agentEvents";
 import { SCOPE_LABELS, scopePath, type Scope } from "@/server/agent/conversations";
-
-interface QuickReply {
-  label: string;
-  text: string;
-  /** Put the text in the message box to finish, instead of sending it. */
-  fill?: boolean;
-}
 
 interface Props {
   initialEvents: AgentUiEvent[];
   initialBusy: boolean;
   /** Shown before the first message. */
   emptyHint?: ReactNode;
-  quickReplies?: QuickReply[];
+  /** Suggestion chips for where the conversation stands (lib/quickReplies.ts); required so no page gets stale ones. */
+  quickReplies: QuickReply[];
 }
 
 const PROJECT_HINT = (
@@ -40,13 +35,6 @@ const PROJECT_HINT = (
     ambient street sound, title hook in the first 1.5 s. Show me the storyboard first.”</em>
   </>
 );
-
-const QUICK_REPLIES: QuickReply[] = [
-  { label: "Approve storyboard", text: "Approved. Go ahead and render." },
-  { label: "Show the storyboard", text: "Show me the current storyboard as a table." },
-  { label: "What's next?", text: "What are you waiting for from me, and what's the next step?" },
-];
-
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -118,7 +106,7 @@ const ApprovalCard = ({ event, onDecide }: { event: ApprovalRequest; onDecide: (
   </div>
 );
 
-export const ProjectConsole = ({ initialEvents, initialBusy, emptyHint = PROJECT_HINT, quickReplies = QUICK_REPLIES }: Props) => {
+export const ProjectConsole = ({ initialEvents, initialBusy, emptyHint = PROJECT_HINT, quickReplies }: Props) => {
   const router = useRouter();
   const { project, scope, connected, connection } = useProjectStream();
   const api = useCallback((p: string, path: string) => conversationApi(p, scope, path), [scope]);

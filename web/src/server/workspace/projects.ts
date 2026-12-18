@@ -6,7 +6,7 @@
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
 
-import { latestRun, type RunSummary } from "@/server/events/runEvents";
+import { latestRun, latestRunWhere, type RunSummary } from "@/server/events/runEvents";
 import { paths, projectRunsDir, projectWorkingDir } from "@/server/workspace/paths";
 
 export interface RenderManifestSummary {
@@ -71,6 +71,8 @@ export interface ProjectOverview {
   renders: number;
   lastRender: RenderManifestSummary | null;
   lastRun: RunSummary | null;
+  /** The newest final render run, even when other runs (tests, scans) came after it. */
+  lastFinalRenderRun: RunSummary | null;
   workingBytes: number;
 }
 
@@ -172,7 +174,8 @@ export const loadProject = async (name: string): Promise<ProjectOverview | null>
     title: typeof sb.name === "string" ? sb.name : name,
     format: typeof sb.format === "string" ? sb.format : null,
     parent: typeof id.parent === "string" ? id.parent : null,
-    kind: typeof id.parent === "string" ? "short" : "video",
+    // a short is what YouTube calls one: vertical, whether or not it was cut from a long video
+    kind: typeof id.parent === "string" || sb.format === "vertical" ? "short" : "video",
     hasRoute: Array.isArray(sb.legs) && sb.legs.length > 0,
     shortProposal: isRecord(id.short) && typeof id.short.proposal === "string" ? id.short.proposal : null,
     idea: typeof id.idea === "string" ? id.idea : null,
@@ -184,6 +187,7 @@ export const loadProject = async (name: string): Promise<ProjectOverview | null>
     storyboardChangedAt: storyboardStat ? storyboardStat.mtime.toISOString() : null,
     purpose: id.purpose === "test" ? "test" : "video",
     lastRun: await latestRun(projectRunsDir(name)),
+    lastFinalRenderRun: await latestRunWhere(projectRunsDir(name), (run) => run.command === "render" && run.purpose === "final"),
     workingBytes: await folderSize(projectWorkingDir(name)),
   };
 };

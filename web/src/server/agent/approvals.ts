@@ -13,6 +13,8 @@ export type Decision = { behavior: "allow" } | { behavior: "deny"; message: stri
 interface Pending {
   id: string;
   project: string;
+  /** When the request was made (ISO): how long the creator has been asked. */
+  since: string;
   resolve: (decision: Decision) => void;
 }
 
@@ -23,7 +25,7 @@ const pending = (store.__studioApprovals ??= new Map<string, Pending>());
 export const requestApproval = (project: string, signal?: AbortSignal): { id: string; decision: Promise<Decision> } => {
   const id = randomUUID();
   const decision = new Promise<Decision>((resolve) => {
-    pending.set(id, { id, project, resolve });
+    pending.set(id, { id, project, since: new Date().toISOString(), resolve });
     signal?.addEventListener("abort", () => {
       if (pending.delete(id)) resolve({ behavior: "deny", message: "The turn was stopped.", ended: true });
     }, { once: true });
@@ -58,6 +60,13 @@ export const cancelApprovals = (project: string, message: string): number => {
 
 export const pendingFor = (project: string): string[] =>
   [...pending.values()].filter((p) => p.project === project).map((p) => p.id);
+
+/** When the oldest request still waiting in any of a project's conversations was made, or null. */
+export const waitingSince = (owner: string): string | null => {
+  const keys = new Set(SCOPES.map((scope) => conversationKey({ owner, scope })));
+  const times = [...pending.values()].filter((p) => keys.has(p.project)).map((p) => p.since).sort();
+  return times[0] ?? null;
+};
 
 /** Which of a project's conversations wait for the creator's answer now (banners, the projects page). */
 export const waitingScopes = (owner: string): Scope[] =>

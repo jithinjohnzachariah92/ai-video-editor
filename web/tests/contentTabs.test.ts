@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contentTab, matchesFilter, matchesSearch, parseFilter, parseTab, stageFilter } from "@/lib/contentTabs";
+import { contentTab, matchesFilter, matchesSearch, parseFilter, parseTab, statusFilter } from "@/lib/contentTabs";
 
 describe("Content tabs", () => {
   it("files each project under what it is", () => {
@@ -10,12 +10,13 @@ describe("Content tabs", () => {
     expect(contentTab({ kind: "video", stage: "ready", archived: true })).toBe("archived"); // archived wins
   });
 
-  it("filters by where a video stands", () => {
-    expect(stageFilter("ready")).toBe("ready");
-    expect(stageFilter("uploaded")).toBe("youtube");
-    for (const stage of ["draft", "rendering", "rendered", "legacy"] as const) expect(stageFilter(stage)).toBe("progress");
-    expect(matchesFilter("draft", "all")).toBe(true);
-    expect(matchesFilter("draft", "ready")).toBe(false);
+  it("filters by who the next step belongs to, every project in exactly one", () => {
+    expect(statusFilter({ key: "review", needsYou: true })).toBe("needs");
+    expect(statusFilter({ key: "answer", needsYou: true })).toBe("needs");
+    expect(statusFilter({ key: "youtube", needsYou: false })).toBe("youtube");
+    for (const key of ["working", "draft", "edited"] as const) expect(statusFilter({ key, needsYou: false })).toBe("progress");
+    expect(matchesFilter({ key: "draft", needsYou: false }, "all")).toBe(true);
+    expect(matchesFilter({ key: "draft", needsYou: false }, "needs")).toBe(false);
   });
 
   it("reads tabs and filters from the address, falling back on anything unknown", () => {
@@ -23,6 +24,8 @@ describe("Content tabs", () => {
     expect(parseTab("billing")).toBe("videos");
     expect(parseTab(undefined)).toBe("videos");
     expect(parseFilter("youtube")).toBe("youtube");
+    expect(parseFilter("needs")).toBe("needs");
+    expect(parseFilter("ready")).toBe("needs"); // an old "Ready to publish" bookmark keeps its meaning
     expect(parseFilter("<script>")).toBe("all");
   });
 

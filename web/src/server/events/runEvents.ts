@@ -29,6 +29,18 @@ export const latestRun = async (runsDir: string): Promise<RunSummary | null> => 
   return withLiveness(summarizeRun(await readRunEvents(newest)));
 };
 
+/**
+ * The newest run that matches (e.g. the newest final render, whatever ran after it), looking back over at
+ * most `limit` runs so a long history can't slow a page down.
+ */
+export const latestRunWhere = async (runsDir: string, match: (run: RunSummary) => boolean, limit = 25): Promise<RunSummary | null> => {
+  for (const file of (await listRunFiles(runsDir)).slice(0, limit)) {
+    const summary = summarizeRun(await readRunEvents(file));
+    if (summary && match(summary)) return withLiveness(summary);
+  }
+  return null;
+};
+
 /** The newest run's events plus its checked summary (for a page's first view of a run in progress). */
 export const latestRunSnapshot = async (runsDir: string): Promise<{ events: RunEvent[]; summary: RunSummary } | null> => {
   const [newest] = await listRunFiles(runsDir);

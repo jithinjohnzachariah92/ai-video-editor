@@ -70,6 +70,8 @@ describe("project families", () => {
       lastRender: { chapters: [{ start: 0, title: "Intro" }, { start: 42.5, title: "Bankside" }] } });
     expect(byName.get("lights__reel_b")).toMatchObject({ kind: "short", parent: "lights", hasRoute: false, shortProposal: "reel_b" });
     expect(byName.get("mums_day")).toMatchObject({ kind: "video", idea: "lights_route", shortProposal: null });
+    // a vertical project is a short even when it wasn't cut from a long video
+    expect(byName.get("other")).toMatchObject({ kind: "short", parent: null });
   });
 
   it("puts shorts under their long video and keeps orphans visible", async () => {
