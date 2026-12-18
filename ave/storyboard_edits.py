@@ -202,38 +202,46 @@ def on_screen_length(shot, fps=DEFAULT_FPS):
     return max(1, round(float(dur) / float(speed) * fps)) / fps
 
 
-def _floor4(seconds):
-    """Rounded down to 4 decimals, so a time written to the storyboard never lands past the frame it was cut at."""
+def floor_seconds(seconds):
+    """Seconds rounded down to 4 decimals, the precision storyboards are written in, so a time written to the
+    storyboard never lands past the frame it was cut at. Shared with render/timeline_checks.py."""
     return math.floor(seconds * 10_000) / 10_000
+
+
+def fit_keyframes(keyframes, length, ratio=1.0):
+    """A keyframe list the renderer accepts for a shot of this on-screen length: times scaled by `ratio`, capped
+    at the shot's last moment (rounded down), and kept strictly increasing; two that land on the same time keep
+    the later one's values. Items without a time are kept as they are. The one rule for every fix-up of
+    keyframe times (retime_shot, render/timeline_checks.py)."""
+    cap, kept = floor_seconds(length), []
+    for key in copy.deepcopy(keyframes):
+        if isinstance(key, dict) and _number(key.get("t")):
+            key["t"] = min(floor_seconds(key["t"] * ratio), cap)
+            if kept and isinstance(kept[-1], dict) and _number(kept[-1].get("t")) and key["t"] <= kept[-1]["t"]:
+                key["t"] = kept[-1]["t"]
+                kept[-1] = key
+                continue
+        kept.append(key)
+    return kept
 
 
 def retime_shot(shot, old_length, new_length):
     """A copy of the shot with its keyframe times and text start/end scaled to a new on-screen length.
 
     Anything that changes a shot's length (beat snapping, trimming to frames) calls this, so a camera move
-    or a title that ended with the shot still ends with it. Times are capped at the new length, rounded
-    down, and keyframes stay strictly increasing (two that land on the same time keep the later one's
-    values), so the result is always one the renderer accepts.
+    or a title that ended with the shot still ends with it. Keyframes go through fit_keyframes, so the result
+    is always one the renderer accepts; text times are capped at the new length, rounded down.
     """
     if not (old_length and new_length) or abs(old_length - new_length) < 1e-9:
         return copy.deepcopy(shot)
-    ratio, cap = new_length / old_length, _floor4(new_length)
+    ratio, cap = new_length / old_length, floor_seconds(new_length)
     fitted = copy.deepcopy(shot)
     if isinstance(fitted.get("keyframes"), list):
-        kept = []
-        for key in fitted["keyframes"]:
-            if isinstance(key, dict) and _number(key.get("t")):
-                key["t"] = min(_floor4(key["t"] * ratio), cap)
-                if kept and _number(kept[-1].get("t")) and key["t"] <= kept[-1]["t"]:
-                    key["t"] = kept[-1]["t"]
-                    kept[-1] = key
-                    continue
-            kept.append(key)
-        fitted["keyframes"] = kept
+        fitted["keyframes"] = fit_keyframes(fitted["keyframes"], new_length, ratio)
     for item in fitted.get("text") or []:
         for field in ("start", "end"):
             if isinstance(item, dict) and _number(item.get(field)):
-                item[field] = min(_floor4(item[field] * ratio), cap)
+                item[field] = min(floor_seconds(item[field] * ratio), cap)
     return fitted
 
 

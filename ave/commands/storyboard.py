@@ -124,11 +124,13 @@ def run_command(args):
             from ave.style_sheets import load_style
             from ave.analysis.clip_speech import cached_words, speech_by_clip
             from ave.talking.caption_check import storyboard_caption_findings
+            from ave.render.timeline_checks import storyboard_timeline_findings
             clips = {s.get("clip") for s in storyboard.get("shots", []) if s.get("clip")}
             language = storyboard.get("captions_lang", "en")
             words = {c: w for c in clips if (w := cached_words(c, language)) is not None}
             caption_problems = storyboard_caption_findings(storyboard, words, speech_by_clip(clips))
-            for f in text_findings(storyboard, load_style(storyboard.get("style"))) + caption_problems:
+            timing_problems = storyboard_timeline_findings(path)
+            for f in text_findings(storyboard, load_style(storyboard.get("style"))) + caption_problems + timing_problems:
                 command = f" ({f['command'].replace('<p>', Path(path).parent.name)})" if f.get("command") else ""
                 print(f"{f['level']}: {f['where']}: {f['problem']} -> {f['suggestion']}{command}")
             return
